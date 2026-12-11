@@ -1,22 +1,132 @@
 import SwiftUI
 
-/// Placeholder root view until the interface described in README.md is built.
+/// Root view. Wide layouts show the controls beside the conversation; narrow ones put them in a sheet.
 struct ContentView: View {
+    @State private var model: AppModel
+    @State private var showingControls = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    init(model: AppModel = AppModel()) {
+        _model = State(initialValue: model)
+    }
+
+    private var isWide: Bool {
+        #if os(watchOS)
+        false
+        #elseif os(macOS) || os(tvOS)
+        true
+        #else
+        horizontalSizeClass == .regular
+        #endif
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "waveform")
-                .font(.largeTitle)
-                .foregroundStyle(.tint)
-            Text("Talkative")
-                .font(.title2.bold())
-            Text(PlatformInfo.deviceName)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        if isWide {
+            HStack(spacing: 0) {
+                ControlsPanel(model: model)
+                    .frame(width: Layout.controlsWidth)
+                Divider()
+                session
+            }
+            #if os(macOS)
+            .frame(minWidth: 760, minHeight: 520)
+            #endif
+        } else {
+            NavigationStack {
+                session
+                    .navigationTitle("Talkative")
+                    #if !os(macOS) && !os(tvOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar { compactToolbar }
+                    .sheet(isPresented: $showingControls) { controlsSheet }
+            }
         }
-        .padding()
+    }
+
+    private var session: some View {
+        VStack(spacing: 0) {
+            #if os(watchOS)
+            MicLevelGraph(levels: model.audio.levels, isActive: model.audio.isRunning)
+                .frame(height: 26)
+                .padding(.horizontal, 4)
+            #else
+            StatusPanel(audio: model.audio)
+                .padding([.horizontal, .top])
+                .padding(.bottom, 8)
+            #endif
+            ConversationView(messages: model.messages, assistantName: model.llmProvider.name)
+            #if !os(watchOS)
+            ListenButton(model: model)
+                .padding()
+            #endif
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var compactToolbar: some ToolbarContent {
+        #if os(watchOS)
+        ToolbarItem(placement: .topBarLeading) {
+            Button("Controls", systemImage: "slider.horizontal.3") { showingControls = true }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            ListenButton(model: model)
+        }
+        #else
+        ToolbarItem(placement: .primaryAction) {
+            Button("Controls", systemImage: "slider.horizontal.3") { showingControls = true }
+        }
+        #endif
+    }
+
+    private var controlsSheet: some View {
+        NavigationStack {
+            ControlsPanel(model: model)
+                .navigationTitle("Controls")
+                #if os(iOS) || os(visionOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingControls = false }
+                    }
+                }
+                #endif
+        }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #endif
     }
 }
 
-#Preview {
-    ContentView()
+private enum Layout {
+    #if os(tvOS)
+    static let controlsWidth: CGFloat = 760
+    #else
+    static let controlsWidth: CGFloat = 340
+    #endif
 }
+
+/// Starts and stops listening to the microphone.
+struct ListenButton: View {
+    var model: AppModel
+
+    var body: some View {
+        let listening = model.audio.isRunning
+        Button(listening ? "Stop" : "Listen", systemImage: listening ? "stop.fill" : "mic.fill") {
+            model.toggleListening()
+        }
+        #if os(watchOS)
+        .tint(listening ? .red : .talkativeViolet)
+        #else
+        .buttonStyle(.borderedProminent)
+        .tint(listening ? .red : .talkativeViolet)
+        .controlSize(.large)
+        #endif
+    }
+}
+
+#if DEBUG
+#Preview {
+    ContentView(model: .sample)
+}
+#endif
