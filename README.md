@@ -11,8 +11,8 @@ Purpose: test SST/TTS AI
 
 ## Interface
 
-Segmented control: Select voice provider: ElevenLABs | xAI
-Segmented control: Select LLM provider: Claude | Siri | xAI
+Segmented control: Select voice provider: ElevenLABs ┆ xAI
+Segmented control: Select LLM provider: Claude ┆ Siri ┆ xAI
 Drop-down list: Select TTS voice
 Drop-down list: Select STT language
 Range control: Select speaker speed
@@ -40,3 +40,25 @@ Scrolling conversation
 These keys are short-lived and the application will need to be updated frequently to receive new hard-coded API keys
 See (file)[./secrets.json]
 
+## Project organisation
+
+```
+Root/
+├─.gitignore
+├─README.md
+├─talkative.xcodeproj/
+├─Graphics/
+┆ ├─AppIcon.iconset/
+├─Shared/
+┆ ├─AppKit/
+┆ ├─SwiftUI/
+┆ ├─UIKit/
+├─Targets/
+┆ ├─iPad/
+┆ ├─iPhone/
+┆ ├─TV/
+┆ ├─Mac/
+┆ ├─VisionPro/
+┆ ├─Watch/
+
+```
