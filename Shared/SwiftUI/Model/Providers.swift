@@ -18,7 +18,7 @@ enum VoiceProvider: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Starter catalogue. Replace with the provider's "list voices" API once networking exists.
+    /// Starter catalogue, shown until the provider's own list has been fetched (see `AppModel.voices`).
     var voices: [Voice] {
         let names = switch self {
         case .elevenLabs: ["Rachel", "Adam", "Bella", "Antoni", "Domi", "Elli", "Josh", "Sam"]

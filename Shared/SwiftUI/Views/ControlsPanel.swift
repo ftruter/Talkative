@@ -25,7 +25,7 @@ struct ControlsPanel: View {
             }
             Section("Speech") {
                 Picker("TTS voice", selection: $model.voice) {
-                    ForEach(model.voiceProvider.voices) { Text($0.name).tag($0) }
+                    ForEach(model.voices) { Text($0.name).tag($0) }
                 }
                 .menuWhereAvailable("TTS voice")
                 Picker("STT language", selection: $model.language) {

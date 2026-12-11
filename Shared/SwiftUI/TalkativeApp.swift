@@ -4,7 +4,7 @@ import SwiftUI
 struct TalkativeApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(model: .live())
         }
     }
 }

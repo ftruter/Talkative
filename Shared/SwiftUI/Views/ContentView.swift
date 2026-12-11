@@ -21,6 +21,11 @@ struct ContentView: View {
     }
 
     var body: some View {
+        layout.task { await model.loadVoices() }
+    }
+
+    @ViewBuilder
+    private var layout: some View {
         if isWide {
             HStack(spacing: 0) {
                 ControlsPanel(model: model)

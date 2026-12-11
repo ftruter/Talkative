@@ -7,11 +7,15 @@ import Observation
 final class AppModel {
     var voiceProvider: VoiceProvider = .elevenLabs {
         didSet {
-            if !voiceProvider.voices.contains(voice) {
-                voice = voiceProvider.voices[0]
+            if !voices.contains(voice), let first = voices.first {
+                voice = first
             }
         }
     }
+    /// Voices fetched from each provider. Until a provider's list arrives its starter list is shown.
+    private var catalog: [VoiceProvider: [Voice]] = [:]
+    /// True while a reply is being spoken.
+    private(set) var isSpeaking = false
     var llmProvider: LLMProvider = .claude
     var voice: Voice = VoiceProvider.elevenLabs.voices[0]
     var language: STTLanguage = .preferred
@@ -27,6 +31,17 @@ final class AppModel {
 
     static let speedRange = 0.5...2.0
     static let speedStep = 0.1
+
+    /// The model as the app runs it: replies are spoken aloud. A plain `AppModel()` stays silent,
+    /// which is what previews and tests want.
+    static func live() -> AppModel {
+        let model = AppModel()
+        // Hosting unit tests launches the app; it must not reach the network or make sound then.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            model.speechPlayer = SpeechPlayer()
+        }
+        return model
+    }
 
     init() {
         #if DEBUG
@@ -46,10 +61,11 @@ final class AppModel {
     /// The provider currently holding the conversation, and its copy of it.
     @ObservationIgnored private var conversation: (provider: LLMProvider, session: any LLMConversation)?
 
-    /// Adds what the user said to the conversation and fetches the LLM's reply.
+    /// Adds what the user said to the conversation, fetches the LLM's reply and speaks it.
     func send(_ text: String) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isResponding else { return }
+        stopSpeaking()
         messages.append(Message(role: .user, text: text))
         isResponding = true
         defer { isResponding = false }
@@ -59,9 +75,79 @@ final class AppModel {
         do {
             let reply = try await conversation(with: provider).reply(to: text)
             messages.append(Message(role: .assistant, text: reply, author: provider.name))
+            speak(reply)
         } catch {
             messages.append(Message(role: .notice, text: error.localizedDescription))
         }
+    }
+
+    // MARK: Voices and speech
+
+    /// Client for ElevenLabs. Built from the bundled API key on first use; tests supply their own.
+    @ObservationIgnored var elevenLabsClient: ElevenLabsClient?
+    /// Plays spoken replies. Nil means replies are shown but not spoken.
+    @ObservationIgnored var speechPlayer: (any SpeechPlaying)?
+    /// The reply being fetched or spoken, if any.
+    @ObservationIgnored private(set) var speechTask: Task<Void, Never>?
+
+    /// The voices the current voice provider offers.
+    var voices: [Voice] { voices(for: voiceProvider) }
+
+    func voices(for provider: VoiceProvider) -> [Voice] {
+        catalog[provider] ?? provider.voices
+    }
+
+    /// Fetches the providers' real voices. Does nothing when speech is off; failures are left for
+    /// `speak` to report, so a missing key does not greet the user with an error.
+    func loadVoices() async {
+        guard speechPlayer != nil else { return }
+        try? await fetchElevenLabsVoices()
+    }
+
+    private func fetchElevenLabsVoices() async throws {
+        guard catalog[.elevenLabs] == nil else { return }
+        let fetched = try await elevenLabs().voices()
+        guard !fetched.isEmpty, catalog[.elevenLabs] == nil else { return }
+        catalog[.elevenLabs] = fetched
+        if voiceProvider == .elevenLabs {
+            // Keep the selection if the real list has a voice of the same name.
+            voice = fetched.first { $0.name == voice.name } ?? fetched[0]
+        }
+    }
+
+    private func elevenLabs() throws -> ElevenLabsClient {
+        if elevenLabsClient == nil, let key = Secrets.load().elevenLabs {
+            elevenLabsClient = ElevenLabsClient(apiKey: key)
+        }
+        guard let elevenLabsClient else { throw ElevenLabsError.missingKey }
+        return elevenLabsClient
+    }
+
+    /// Speaks `text` in the selected voice at the selected speed, replacing anything being spoken.
+    func speak(_ text: String) {
+        stopSpeaking()
+        // xAI's voices are not connected yet, so its replies are shown without sound.
+        guard let speechPlayer, voiceProvider == .elevenLabs, !text.isEmpty else { return }
+        speechTask = Task {
+            do {
+                try await fetchElevenLabsVoices()
+                let (native, playback) = ElevenLabsClient.split(speed: speed)
+                let audio = try await elevenLabs().speech(text: text, voiceID: voice.id, speed: native)
+                try Task.checkCancellation()
+                isSpeaking = true
+                defer { isSpeaking = false }
+                try await speechPlayer.play(audio, rate: playback)
+            } catch is CancellationError {
+            } catch {
+                messages.append(Message(role: .notice, text: error.localizedDescription))
+            }
+        }
+    }
+
+    func stopSpeaking() {
+        speechTask?.cancel()
+        speechTask = nil
+        speechPlayer?.stop()
     }
 
     /// The conversation with `provider`.

@@ -36,6 +36,10 @@ final class StubAPI: @unchecked Sendable {
         ClaudeClient(apiKey: "test-key", transport: transport, retryDelays: [.zero, .zero])
     }
 
+    var elevenLabsClient: ElevenLabsClient {
+        ElevenLabsClient(apiKey: "test-key", transport: transport, retryDelays: [.zero, .zero])
+    }
+
     var xAIClient: XAIClient {
         XAIClient(apiKey: "test-key", transport: transport, retryDelays: [.zero, .zero])
     }
@@ -74,3 +78,31 @@ func grokCall(_ id: String, _ name: String, _ arguments: String) -> JSONValue {
 let grokReasoning: JSONValue = [
     "type": "reasoning", "id": "rs_1", "summary": [], "status": "completed", "encrypted_content": "opaque-blob",
 ]
+
+// MARK: ElevenLabs response builders
+
+func voicePage(_ voices: [(id: String, name: String)], next: String? = nil) -> StubAPI.Response {
+    (200, [
+        "voices": .array(voices.map { ["voice_id": .string($0.id), "name": .string($0.name), "category": "premade"] }),
+        "has_more": .bool(next != nil), "total_count": .number(Double(voices.count)),
+        "next_page_token": next.map(JSONValue.string) ?? .null,
+    ])
+}
+
+/// Stands in for synthesized audio; the stub player never decodes it.
+let audio: StubAPI.Response = (200, "mp3-bytes")
+
+/// Records what it is asked to play instead of making sound.
+@MainActor
+final class StubPlayer: SpeechPlaying {
+    private(set) var played: [(audio: Data, rate: Double)] = []
+    private(set) var stops = 0
+    var failure: (any Error)?
+
+    func play(_ audio: Data, rate: Double) async throws {
+        if let failure { throw failure }
+        played.append((audio, rate))
+    }
+
+    func stop() { stops += 1 }
+}

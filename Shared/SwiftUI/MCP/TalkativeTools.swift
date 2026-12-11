@@ -130,7 +130,7 @@ struct TalkativeTools {
 
         case "select_voice":
             let wanted = try string("voice", in: arguments)
-            let voice = try match(wanted, in: model.voiceProvider.voices, names: { [$0.name, $0.id] })
+            let voice = try match(wanted, in: model.voices, names: { [$0.name, $0.id] })
             model.voice = voice
             return ["voice": .string(voice.name), "voice_provider": .string(model.voiceProvider.name)]
 
@@ -138,7 +138,7 @@ struct TalkativeTools {
             return [
                 "voice_provider": .string(model.voiceProvider.name),
                 "selected": .string(model.voice.name),
-                "voices": .array(model.voiceProvider.voices.map {
+                "voices": .array(model.voices.map {
                     ["id": .string($0.id), "name": .string($0.name)]
                 }),
             ]
