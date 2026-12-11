@@ -1,0 +1,99 @@
+import Foundation
+
+/// Answers Model Context Protocol requests for the app's tools.
+///
+/// It handles JSON-RPC messages and is independent of transport: pass each incoming message to
+/// `handle(_:)` and send back what it returns. An in-app LLM loop can skip JSON-RPC and use
+/// `tools` and `callTool(_:arguments:)` directly.
+@MainActor
+final class MCPServer {
+    static let protocolVersion = "2025-06-18"
+
+    private let toolbox: TalkativeTools
+
+    init(model: AppModel) {
+        toolbox = TalkativeTools(model: model)
+    }
+
+    var tools: [MCPTool] { TalkativeTools.definitions }
+
+    /// The `tools/call` result for one call: the outcome as text and structured JSON, or an error
+    /// the model can read.
+    func callTool(_ name: String, arguments: JSONValue) -> JSONValue {
+        do {
+            let result = try toolbox.call(name, arguments: arguments)
+            return [
+                "content": [["type": "text", "text": .string(result.jsonText)]],
+                "structuredContent": result,
+                "isError": false,
+            ]
+        } catch {
+            let message = (error as? ToolError)?.message ?? error.localizedDescription
+            return ["content": [["type": "text", "text": .string(message)]], "isError": true]
+        }
+    }
+
+    /// Handles one JSON-RPC message. Returns nil for notifications, which get no reply.
+    func handle(_ message: Data) -> Data? {
+        guard let request = try? JSONDecoder().decode(JSONValue.self, from: message) else {
+            return encode(failure(id: .null, code: -32700, message: "Parse error"))
+        }
+        return handle(request).map(encode)
+    }
+
+    func handle(_ request: JSONValue) -> JSONValue? {
+        guard request["jsonrpc"] == "2.0", let method = request["method"]?.stringValue else {
+            return failure(id: request["id"] ?? .null, code: -32600, message: "Invalid request")
+        }
+        // Notifications carry no id and are never answered.
+        guard let id = request["id"] else { return nil }
+        let params = request["params"] ?? [:]
+
+        switch method {
+        case "initialize":
+            return success(id: id, [
+                "protocolVersion": .string(Self.protocolVersion),
+                "capabilities": ["tools": ["listChanged": false]],
+                "serverInfo": ["name": "talkative", "title": "Talkative", "version": .string(Self.appVersion)],
+            ])
+
+        case "ping":
+            return success(id: id, [:])
+
+        case "tools/list":
+            return success(id: id, [
+                "tools": .array(tools.map {
+                    ["name": .string($0.name), "description": .string($0.description), "inputSchema": $0.inputSchema]
+                })
+            ])
+
+        case "tools/call":
+            guard let name = params["name"]?.stringValue else {
+                return failure(id: id, code: -32602, message: "Missing tool name")
+            }
+            guard tools.contains(where: { $0.name == name }) else {
+                return failure(id: id, code: -32602, message: "Unknown tool: \(name)")
+            }
+            return success(id: id, callTool(name, arguments: params["arguments"] ?? [:]))
+
+        default:
+            return failure(id: id, code: -32601, message: "Method not found: \(method)")
+        }
+    }
+
+    private static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+
+    private func success(id: JSONValue, _ result: JSONValue) -> JSONValue {
+        ["jsonrpc": "2.0", "id": id, "result": result]
+    }
+
+    private func failure(id: JSONValue, code: Int, message: String) -> JSONValue {
+        ["jsonrpc": "2.0", "id": id, "error": ["code": .number(Double(code)), "message": .string(message)]]
+    }
+
+    private func encode(_ value: JSONValue) -> Data {
+        Data(value.jsonText.utf8)
+    }
+}

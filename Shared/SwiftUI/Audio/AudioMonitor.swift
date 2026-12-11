@@ -12,6 +12,8 @@ final class AudioMonitor {
     /// Recent input levels, oldest first, each 0...1.
     private(set) var levels = [Float](repeating: 0, count: barCount)
     private(set) var isRunning = false
+    /// Microphone power over the last hour of listening, for the noise tools.
+    private(set) var history = LevelHistory()
     /// Why listening could not start, if it could not.
     private(set) var problem: String?
 
@@ -47,8 +49,11 @@ final class AudioMonitor {
                 problem = "No microphone is connected."
                 return
             }
-            Self.installMeter(on: input, format: format) { [weak self] level in
-                Task { @MainActor in self?.record(level) }
+            Self.installMeter(on: input, format: format) { [weak self] power in
+                Task { @MainActor in
+                    guard let self, self.isRunning else { return }
+                    self.ingest(power: power, at: ProcessInfo.processInfo.systemUptime)
+                }
             }
             engine.prepare()
             try engine.start()
@@ -73,10 +78,13 @@ final class AudioMonitor {
         speakerOutput = route.speaker
     }
 
-    private func record(_ level: Float) {
-        guard isRunning else { return }
+    /// Records one buffer's mean-square power: into the history, and onto the graph.
+    func ingest(power: Float, at time: TimeInterval) {
+        history.append(power: power, at: time)
+        let decibels = 10 * log10(max(power, 1e-10))
+        // Map -55 dB...-5 dB onto 0...1.
         levels.removeFirst()
-        levels.append(level)
+        levels.append(max(0, min(1, (decibels + 55) / 50)))
     }
 
     /// Installed from a nonisolated context because the tap runs on the audio thread.
@@ -93,9 +101,7 @@ final class AudioMonitor {
             for index in 0..<count {
                 sum += samples[index] * samples[index]
             }
-            let decibels = 20 * log10(max((sum / Float(count)).squareRoot(), 1e-7))
-            // Map -55 dB...-5 dB onto 0...1.
-            report(max(0, min(1, (decibels + 55) / 50)))
+            report(sum / Float(count))
         }
     }
 }

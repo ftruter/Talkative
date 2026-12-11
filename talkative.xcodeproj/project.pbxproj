@@ -6,18 +6,34 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		1AC8CA9722A77B5D45220DE0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 48C8E485E59E99BA885E5B62;
+			remoteInfo = Mac;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
-		5160A7C0F1E2D3B4A5968778 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		08358BFB0A12B80E6750C2F4 /* Talkative VisionPro.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative VisionPro.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2AE37BC08D28B01C3067001C /* Talkative Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative Mac.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3905D7917F2B3429490B01CF /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		46C8220F7A3ABC6441B7B441 /* Talkative iPhone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative iPhone.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		5160A7C0F1E2D3B4A5968778 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		544B77C1FAAE26CCA16B936A /* Talkative Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		60409F02FE412EFD1444FCB5 /* Talkative iPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative iPad.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		993390D0A4D321DB5F8B2173 /* Talkative TV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative TV.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		B549950C21B6BBAA2606ADB0 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
 		06E1721185B6965B2F961A52 /* Mac */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Mac;
@@ -66,6 +82,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		C83E5E50804994C972E9D051 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3A8355C0139DE53A5DA2787C /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -118,6 +141,7 @@
 				5160A7C0F1E2D3B4A5968778 /* Signing.xcconfig */,
 				F04D90953F909C57E7994859 /* Shared */,
 				C3CF2CEFE1CA6936E6BCB075 /* Targets */,
+				B549950C21B6BBAA2606ADB0 /* Tests */,
 				DC9A3D7B44FDA1296F036EB8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -138,6 +162,7 @@
 		DC9A3D7B44FDA1296F036EB8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */,
 				46C8220F7A3ABC6441B7B441 /* Talkative iPhone.app */,
 				60409F02FE412EFD1444FCB5 /* Talkative iPad.app */,
 				993390D0A4D321DB5F8B2173 /* Talkative TV.app */,
@@ -161,6 +186,27 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		FB5BDAF40F71088308F0F591 /* Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19C3ED96BF8CF288FF46FEB0 /* Build configuration list for PBXNativeTarget "Tests" */;
+			buildPhases = (
+				A014C38F3DBFBBA36B084D50 /* Sources */,
+				C83E5E50804994C972E9D051 /* Frameworks */,
+				7430FC4B39C1349856EF88D4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				11F8789DBDAAEECBF4058910 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B549950C21B6BBAA2606ADB0 /* Tests */,
+			);
+			name = Tests;
+			productName = Tests;
+			productReference = 7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		4123D2103F4DD48AE39B67CA /* iPhone */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 76F14DD24F1ACEE6B169B25C /* Build configuration list for PBXNativeTarget "iPhone" */;
@@ -302,6 +348,10 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					FB5BDAF40F71088308F0F591 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 48C8E485E59E99BA885E5B62;
+					};
 					4123D2103F4DD48AE39B67CA = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -342,11 +392,19 @@
 				48C8E485E59E99BA885E5B62 /* Mac */,
 				84AF5BFE91C357055248830F /* VisionPro */,
 				554DFC15AEA08416B770730D /* Watch */,
+				FB5BDAF40F71088308F0F591 /* Tests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		7430FC4B39C1349856EF88D4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		58470538DC58F81BBB317ACC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -392,6 +450,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A014C38F3DBFBBA36B084D50 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3E7ECD9E3A75368C35A26664 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -436,7 +501,51 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		11F8789DBDAAEECBF4058910 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 48C8E485E59E99BA885E5B62 /* Mac */;
+			targetProxy = 1AC8CA9722A77B5D45220DE0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		F6A1471833F8356EC12193A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
+			};
+			name = Debug;
+		};
+		B9989B0DD7EB99EFF1662E80 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
+			};
+			name = Release;
+		};
 		27F4961D3E7565E3FA552B4A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -841,6 +950,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		19C3ED96BF8CF288FF46FEB0 /* Build configuration list for PBXNativeTarget "Tests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6A1471833F8356EC12193A4 /* Debug */,
+				B9989B0DD7EB99EFF1662E80 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		2B68B6EB6D34AECE673EE8FD /* Build configuration list for PBXNativeTarget "VisionPro" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

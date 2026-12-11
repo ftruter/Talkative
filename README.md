@@ -90,6 +90,14 @@ This should print nothing. If it prints a line, remove it with:
 sed -i '' -E '/DEVELOPMENT_TEAM = |DevelopmentTeam = /d' talkative.xcodeproj/project.pbxproj
 ```
 
+## Testing
+
+Unit tests use [Swift Testing](https://developer.apple.com/documentation/testing) and live in `Tests/`. They run against the Mac app: press ⌘U with the Mac scheme selected, or run
+
+```sh
+xcodebuild test -project talkative.xcodeproj -scheme Mac -destination "platform=macOS"
+```
+
 ## Project organisation
 
 ```
@@ -114,6 +122,7 @@ Root/
 ┆ ├─Mac/
 ┆ ├─VisionPro/
 ┆ ├─Watch/
+├─Tests/
 
 ```
 

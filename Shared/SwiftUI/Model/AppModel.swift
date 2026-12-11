@@ -20,6 +20,8 @@ final class AppModel {
     var messages: [Message] = []
 
     let audio = AudioMonitor()
+    /// The tools an LLM can call to inspect and change this model (see README, "MCP tools").
+    @ObservationIgnored private(set) lazy var mcp = MCPServer(model: self)
 
     static let speedRange = 0.5...2.0
     static let speedStep = 0.1
