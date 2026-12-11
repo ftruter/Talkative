@@ -56,6 +56,8 @@ See (file)[./.secrets.json] with general shape:-
 }
 ```
 
+This file is not in the repository. Create it yourself and add your own API keys in.
+
 ## Project organisation
 
 ```
