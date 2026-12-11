@@ -91,14 +91,16 @@ struct AppModelTests {
         #expect(model.voice == VoiceProvider.elevenLabs.voices[2])
     }
 
-    @Test("Ingested audio scrolls onto the level graph and into the history")
+    @Test("Ingested audio sets the level and the animation's bands, and joins the history")
     func ingest() {
         let model = AppModel()
-        let count = model.audio.levels.count
-        model.audio.ingest(power: 1, at: 1)        // 0 dBFS: off the top of the scale
+        #expect(model.audio.spectrum == [Float](repeating: 0, count: 16))
+        model.audio.ingest(power: 1, bands: [Float](repeating: 1, count: 16), at: 1)  // 0 dBFS: off the top
+        #expect(model.audio.level == 1)
+        #expect(model.audio.spectrum == [Float](repeating: 1, count: 16))
         model.audio.ingest(power: 1e-9, at: 1.05)  // -90 dBFS: below the bottom
-        #expect(model.audio.levels.count == count)
-        #expect(model.audio.levels.suffix(2) == [1, 0])
+        #expect(model.audio.level == 0)
+        #expect(model.audio.spectrum.count == 16)
         #expect(!model.audio.history.isEmpty)
     }
 }

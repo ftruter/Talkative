@@ -52,7 +52,7 @@ struct ContentView: View {
     private var session: some View {
         VStack(spacing: 0) {
             #if os(watchOS)
-            MicLevelGraph(levels: model.audio.levels, isActive: model.audio.isRunning)
+            SoundBars(spectrum: model.audio.spectrum, level: model.audio.level, isActive: model.audio.isRunning)
                 .frame(height: 26)
                 .padding(.horizontal, 4)
             #else

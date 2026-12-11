@@ -5,12 +5,13 @@ import Observation
 @MainActor
 @Observable
 final class AudioMonitor {
-    static let barCount = 40
-
     private(set) var micSource: String?
     private(set) var speakerOutput: String?
-    /// Recent input levels, oldest first, each 0...1.
-    private(set) var levels = [Float](repeating: 0, count: barCount)
+    /// The input split into frequency bands, lowest first, each 0...1. Drives the sound animation.
+    private(set) var spectrum = [Float](repeating: 0, count: Spectrum.bandCount)
+    /// The overall input level, 0...1.
+    private(set) var level: Float = 0
+    @ObservationIgnored private var smoothedBands = [Float](repeating: 0, count: Spectrum.bandCount)
     private(set) var isRunning = false
     /// Microphone power over the last hour of listening, for the noise tools.
     private(set) var history = LevelHistory()
@@ -49,10 +50,10 @@ final class AudioMonitor {
                 problem = "No microphone is connected."
                 return
             }
-            Self.installMeter(on: input, format: format) { [weak self] power in
+            Self.installMeter(on: input, format: format) { [weak self] power, bands in
                 Task { @MainActor in
                     guard let self, self.isRunning else { return }
-                    self.ingest(power: power, at: ProcessInfo.processInfo.systemUptime)
+                    self.ingest(power: power, bands: bands, at: ProcessInfo.processInfo.systemUptime)
                 }
             }
             engine.prepare()
@@ -69,7 +70,9 @@ final class AudioMonitor {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         isRunning = false
-        levels = [Float](repeating: 0, count: Self.barCount)
+        spectrum = [Float](repeating: 0, count: Spectrum.bandCount)
+        smoothedBands = spectrum
+        level = 0
     }
 
     private func refreshRoute() {
@@ -78,22 +81,24 @@ final class AudioMonitor {
         speakerOutput = route.speaker
     }
 
-    /// Records one buffer's mean-square power: into the history, and onto the graph.
-    func ingest(power: Float, at time: TimeInterval) {
+    /// Records one buffer: its mean-square power into the history, and its frequency bands onto
+    /// the sound animation.
+    func ingest(power: Float, bands: [Float] = [], at time: TimeInterval) {
         history.append(power: power, at: time)
         let decibels = 10 * log10(max(power, 1e-10))
         // Map -55 dB...-5 dB onto 0...1.
-        levels.removeFirst()
-        levels.append(max(0, min(1, (decibels + 55) / 50)))
+        level = max(0, min(1, (decibels + 55) / 50))
+        spectrum = Spectrum.levels(from: bands, smoothed: &smoothedBands)
     }
 
     /// Installed from a nonisolated context because the tap runs on the audio thread.
     private nonisolated static func installMeter(
         on node: AVAudioNode,
         format: AVAudioFormat,
-        report: @escaping @Sendable (Float) -> Void
+        report: @escaping @Sendable (_ power: Float, _ bands: [Float]) -> Void
     ) {
-        node.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+        // Small buffers keep the animation lively: about 45 updates a second.
+        node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             guard let samples = buffer.floatChannelData?[0] else { return }
             let count = Int(buffer.frameLength)
             guard count > 0 else { return }
@@ -101,7 +106,8 @@ final class AudioMonitor {
             for index in 0..<count {
                 sum += samples[index] * samples[index]
             }
-            report(sum / Float(count))
+            let bands = Spectrum.magnitudes(of: UnsafeBufferPointer(start: samples, count: count))
+            report(sum / Float(count), bands)
         }
     }
 }
