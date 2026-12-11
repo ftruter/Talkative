@@ -58,13 +58,48 @@ See (file)[./.secrets.json] with general shape:-
 
 This file is not in the repository. Create it yourself and add your own API keys in.
 
+## Signing
+
+Simulator builds need no setup. To run on a real device you need to supply your own Apple development team, and it must stay out of the repository.
+
+1. Create a file named `.local.xcconfig` in the repository root, next to `Signing.xcconfig`:
+
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   BUNDLE_ID_PREFIX = com.example
+   ```
+
+   - `DEVELOPMENT_TEAM` is your 10-character Team ID, shown under Membership details at [developer.apple.com/account](https://developer.apple.com/account).
+   - `BUNDLE_ID_PREFIX` is a reverse-domain prefix of your own. Bundle identifiers are registered to one team, so the default prefix will not sign under yours.
+
+2. Reopen the project in Xcode. Every target now signs automatically with your team.
+
+`.local.xcconfig` is ignored by git (the `.*` rule in `.gitignore`), so it cannot be committed by accident. `Signing.xcconfig`, which is committed, includes it when it exists.
+
+**Do not choose a team in Xcode's Signing & Capabilities tab, and do not edit the bundle identifier there.** Xcode saves those choices into `talkative.xcodeproj/project.pbxproj`, which is committed. If the tab shows "None" for the team after step 1, the file is misnamed or in the wrong folder.
+
+Before you commit or open a pull request, check that nothing personal has slipped into the project file:
+
+```sh
+git grep -n -E "DEVELOPMENT_TEAM|DevelopmentTeam" -- talkative.xcodeproj
+```
+
+This should print nothing. If it prints a line, remove it with:
+
+```sh
+sed -i '' -E '/DEVELOPMENT_TEAM = |DevelopmentTeam = /d' talkative.xcodeproj/project.pbxproj
+```
+
 ## Project organisation
 
 ```
 Root/
 ├─.gitignore
 ├─.secrets.json (not in repo)
+├─.local.xcconfig (not in repo)
+├─LICENSE
 ├─README.md
+├─Signing.xcconfig
 ├─talkative.xcodeproj/
 ├─Graphics/
 ┆ ├─AppIcon.iconset/

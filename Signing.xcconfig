@@ -1,0 +1,16 @@
+// Signing settings shared by every target.
+//
+// Personal values are deliberately not stored in the project. Put yours in a
+// file named .local.xcconfig next to this one (git ignores it):
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//     BUNDLE_ID_PREFIX = com.example
+//
+// Do not pick a team in Xcode's Signing & Capabilities tab: that writes the ID
+// into project.pbxproj, which is committed. See "Signing" in README.md.
+
+// Bundle identifiers are $(BUNDLE_ID_PREFIX).talkative.<target>.
+BUNDLE_ID_PREFIX = com.trudojo
+
+// Overrides the values above when present.
+#include? ".local.xcconfig"
