@@ -1,0 +1,959 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXFileReference section */
+		3905D7917F2B3429490B01CF /* README.md */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = net.daringfireball.markdown;
+			path = README.md;
+			sourceTree = "<group>";
+		};
+		46C8220F7A3ABC6441B7B441 /* Talkative iPhone.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative iPhone.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		60409F02FE412EFD1444FCB5 /* Talkative iPad.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative iPad.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		993390D0A4D321DB5F8B2173 /* Talkative TV.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative TV.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		2AE37BC08D28B01C3067001C /* Talkative Mac.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative Mac.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		08358BFB0A12B80E6750C2F4 /* Talkative VisionPro.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative VisionPro.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		544B77C1FAAE26CCA16B936A /* Talkative Watch.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = "Talkative Watch.app";
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		BAC6BD37691E95689C5248EC /* AppKit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AppKit;
+			sourceTree = "<group>";
+		};
+		5BC927B8F365359199B23B15 /* SwiftUI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SwiftUI;
+			sourceTree = "<group>";
+		};
+		CEB22189735DA1859DD6EF41 /* UIKit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UIKit;
+			sourceTree = "<group>";
+		};
+		535755055EA998305717429A /* iPhone */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iPhone;
+			sourceTree = "<group>";
+		};
+		4D1FC5D3B0A675BC16D8085C /* iPad */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iPad;
+			sourceTree = "<group>";
+		};
+		B5DBC20476F823BEE1C5269A /* TV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TV;
+			sourceTree = "<group>";
+		};
+		06E1721185B6965B2F961A52 /* Mac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Mac;
+			sourceTree = "<group>";
+		};
+		60C61DB459EF344E40F8E5A0 /* VisionPro */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VisionPro;
+			sourceTree = "<group>";
+		};
+		392E0EDC8105975EDEA9153B /* Watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Watch;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E989F01D9483AF6BC4854B4E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C122ADD0B9BF81BDC90AB5F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A85F14E9AB97AB5A2727C5C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D4FCD832D75DDF10F852CBB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A8355C0139DE53A5DA2787C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CFF2064D948A3B2B63C68CE9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F04D90953F909C57E7994859 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				BAC6BD37691E95689C5248EC,
+				5BC927B8F365359199B23B15,
+				CEB22189735DA1859DD6EF41,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C3CF2CEFE1CA6936E6BCB075 /* Targets */ = {
+			isa = PBXGroup;
+			children = (
+				535755055EA998305717429A,
+				4D1FC5D3B0A675BC16D8085C,
+				B5DBC20476F823BEE1C5269A,
+				06E1721185B6965B2F961A52,
+				60C61DB459EF344E40F8E5A0,
+				392E0EDC8105975EDEA9153B,
+			);
+			path = Targets;
+			sourceTree = "<group>";
+		};
+		DC9A3D7B44FDA1296F036EB8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				46C8220F7A3ABC6441B7B441,
+				60409F02FE412EFD1444FCB5,
+				993390D0A4D321DB5F8B2173,
+				2AE37BC08D28B01C3067001C,
+				08358BFB0A12B80E6750C2F4,
+				544B77C1FAAE26CCA16B936A,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7174CA134E46658D8B19601F /*  */ = {
+			isa = PBXGroup;
+			children = (
+				3905D7917F2B3429490B01CF,
+				F04D90953F909C57E7994859,
+				C3CF2CEFE1CA6936E6BCB075,
+				DC9A3D7B44FDA1296F036EB8,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4123D2103F4DD48AE39B67CA /* iPhone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 76F14DD24F1ACEE6B169B25C;
+			buildPhases = (
+				D2E34F1B4FEFDBCB4BE65C09,
+				E989F01D9483AF6BC4854B4E,
+				76032AD7CA817AD46D77A00B,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				CEB22189735DA1859DD6EF41,
+				535755055EA998305717429A,
+			);
+			name = iPhone;
+			productName = iPhone;
+			productReference = 46C8220F7A3ABC6441B7B441;
+			productType = "com.apple.product-type.application";
+		};
+		B9DCC86E10BB4F554C2AC4F9 /* iPad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2C53AC2DA4C8EC0A6FA7876E;
+			buildPhases = (
+				83374284C25F13C8086F3509,
+				C122ADD0B9BF81BDC90AB5F2,
+				58470538DC58F81BBB317ACC,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				CEB22189735DA1859DD6EF41,
+				4D1FC5D3B0A675BC16D8085C,
+			);
+			name = iPad;
+			productName = iPad;
+			productReference = 60409F02FE412EFD1444FCB5;
+			productType = "com.apple.product-type.application";
+		};
+		A24C31B9704507C59770774E /* TV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F869B3E229323B37627E2531;
+			buildPhases = (
+				84D8B5A14CDE2542C46910C0,
+				3A85F14E9AB97AB5A2727C5C,
+				6512E468ECDBFAADCF0D4F48,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				CEB22189735DA1859DD6EF41,
+				B5DBC20476F823BEE1C5269A,
+			);
+			name = TV;
+			productName = TV;
+			productReference = 993390D0A4D321DB5F8B2173;
+			productType = "com.apple.product-type.application";
+		};
+		48C8E485E59E99BA885E5B62 /* Mac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 94D81C2429CAE301E8BD3635;
+			buildPhases = (
+				4A714FBF7753783204B8D768,
+				9D4FCD832D75DDF10F852CBB,
+				FB4FD7E22671C3DD9BD8AEC0,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				BAC6BD37691E95689C5248EC,
+				06E1721185B6965B2F961A52,
+			);
+			name = Mac;
+			productName = Mac;
+			productReference = 2AE37BC08D28B01C3067001C;
+			productType = "com.apple.product-type.application";
+		};
+		84AF5BFE91C357055248830F /* VisionPro */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2B68B6EB6D34AECE673EE8FD;
+			buildPhases = (
+				EB01FACC4B2095DAD201FB45,
+				3A8355C0139DE53A5DA2787C,
+				8FC58F0A183597143F137372,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				CEB22189735DA1859DD6EF41,
+				60C61DB459EF344E40F8E5A0,
+			);
+			name = VisionPro;
+			productName = VisionPro;
+			productReference = 08358BFB0A12B80E6750C2F4;
+			productType = "com.apple.product-type.application";
+		};
+		554DFC15AEA08416B770730D /* Watch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7EE19D76ACB8CB9DB90F54C0;
+			buildPhases = (
+				3E7ECD9E3A75368C35A26664,
+				CFF2064D948A3B2B63C68CE9,
+				AB27E625A8C463EA3960D0DF,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5BC927B8F365359199B23B15,
+				392E0EDC8105975EDEA9153B,
+			);
+			name = Watch;
+			productName = Watch;
+			productReference = 544B77C1FAAE26CCA16B936A;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					4123D2103F4DD48AE39B67CA = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					B9DCC86E10BB4F554C2AC4F9 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					A24C31B9704507C59770774E = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					48C8E485E59E99BA885E5B62 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					84AF5BFE91C357055248830F = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					554DFC15AEA08416B770730D = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = 4704357D31391BE81C31195C;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7174CA134E46658D8B19601F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DC9A3D7B44FDA1296F036EB8;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4123D2103F4DD48AE39B67CA,
+				B9DCC86E10BB4F554C2AC4F9,
+				A24C31B9704507C59770774E,
+				48C8E485E59E99BA885E5B62,
+				84AF5BFE91C357055248830F,
+				554DFC15AEA08416B770730D,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		76032AD7CA817AD46D77A00B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		58470538DC58F81BBB317ACC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6512E468ECDBFAADCF0D4F48 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB4FD7E22671C3DD9BD8AEC0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8FC58F0A183597143F137372 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AB27E625A8C463EA3960D0DF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D2E34F1B4FEFDBCB4BE65C09 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		83374284C25F13C8086F3509 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		84D8B5A14CDE2542C46910C0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4A714FBF7753783204B8D768 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB01FACC4B2095DAD201FB45 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3E7ECD9E3A75368C35A26664 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		8E5DF69D3A140E565CB0E84D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.iphone;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B5411E629B34F97AD9E0F0D8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.iphone;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F5642EBCBAEBD1482B5690A3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.ipad;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		F8650F20EBA76872E1732BB5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.ipad;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+		50828D2A4D199FCE3CDA78D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.tv;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		993F9B62D637BC1132C6BDC2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.tv;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
+		3DFBC5628C253FFA09F61562 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.mac;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		7637FE8BDE06A0B66AF1646B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.mac;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		27F4961D3E7565E3FA552B4A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.visionpro;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = xros;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Debug;
+		};
+		F4F8B81C2240DA0F41290DBB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.visionpro;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = xros;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 7;
+				XROS_DEPLOYMENT_TARGET = 2.0;
+			};
+			name = Release;
+		};
+		8FFB4342CDBDBF6DA20DA243 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.watch;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A2671E2A7546491E59EA27B6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.stardraw.talkative.watch;
+				PRODUCT_MODULE_NAME = Talkative;
+				PRODUCT_NAME = "Talkative $(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		81CC6BFCB362C140FBE39C16 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		4BEF1AFCFF00F5380F0B62EF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		76F14DD24F1ACEE6B169B25C /* Build configuration list for PBXNativeTarget "iPhone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8E5DF69D3A140E565CB0E84D,
+				B5411E629B34F97AD9E0F0D8,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2C53AC2DA4C8EC0A6FA7876E /* Build configuration list for PBXNativeTarget "iPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F5642EBCBAEBD1482B5690A3,
+				F8650F20EBA76872E1732BB5,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F869B3E229323B37627E2531 /* Build configuration list for PBXNativeTarget "TV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				50828D2A4D199FCE3CDA78D2,
+				993F9B62D637BC1132C6BDC2,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		94D81C2429CAE301E8BD3635 /* Build configuration list for PBXNativeTarget "Mac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3DFBC5628C253FFA09F61562,
+				7637FE8BDE06A0B66AF1646B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2B68B6EB6D34AECE673EE8FD /* Build configuration list for PBXNativeTarget "VisionPro" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27F4961D3E7565E3FA552B4A,
+				F4F8B81C2240DA0F41290DBB,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7EE19D76ACB8CB9DB90F54C0 /* Build configuration list for PBXNativeTarget "Watch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8FFB4342CDBDBF6DA20DA243,
+				A2671E2A7546491E59EA27B6,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4704357D31391BE81C31195C /* Build configuration list for PBXProject "talkative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				81CC6BFCB362C140FBE39C16,
+				4BEF1AFCFF00F5380F0B62EF,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

@@ -160,3 +160,90 @@ if __name__ == '__main__':
     top_shelf('TopShelfWide', 2320, 720)
     (SRC / 'AppIcon.svg').write_text(svg(1024, 1024, art(ALL, 1024, 1024)))
     print('Rendered into', OUT)
+
+
+# --- Install into each target's asset catalog -------------------------------
+import json
+import os
+import shutil
+
+TARGETS = OUT.parent.parent / 'Targets'
+
+
+def _write(folder, contents, files=()):
+    folder.mkdir(parents=True, exist_ok=True)
+    contents = dict(contents, info={'author': 'xcode', 'version': 1})
+    (folder / 'Contents.json').write_text(json.dumps(contents, indent=2) + '\n')
+    for src, name in files:
+        # Relative symlink back to the master in Graphics/, so there is one copy.
+        link = folder / name
+        if link.exists() or link.is_symlink():
+            link.unlink()
+        link.symlink_to(os.path.relpath(src, folder))
+
+
+def _catalog(target):
+    cat = TARGETS / target / 'Assets.xcassets'
+    for old in cat.glob('AppIcon.*'):
+        shutil.rmtree(old)
+    for old in cat.glob('*.brandassets'):
+        shutil.rmtree(old)
+    _write(cat, {})
+    return cat
+
+
+def _stack(folder, src, scales, idiom, kind='imagestack'):
+    names = ('Front', 'Middle', 'Back')
+    _write(folder, {'layers': [{'filename': f'{n}.{kind}layer'} for n in names]})
+    for n in names:
+        layer = folder / f'{n}.{kind}layer'
+        _write(layer, {})
+        images = []
+        for suffix, scale in scales:
+            entry = {'idiom': idiom, 'filename': f'{n}{suffix}.png'}
+            if scale:
+                entry['scale'] = scale
+            images.append(entry)
+        _write(layer / 'Content.imageset', {'images': images},
+               [(src / i['filename'], i['filename']) for i in images])
+
+
+def install():
+    for target, folder, platform in (('iPhone', 'iOS', 'ios'), ('iPad', 'iOS', 'ios'),
+                                     ('Watch', 'watchOS', 'watchos')):
+        _write(_catalog(target) / 'AppIcon.appiconset',
+               {'images': [{'filename': 'AppIcon-1024.png', 'idiom': 'universal',
+                            'platform': platform, 'size': '1024x1024'}]},
+               [(OUT / folder / 'AppIcon-1024.png', 'AppIcon-1024.png')])
+
+    images = [{'filename': f'icon_{pt}x{pt}{suffix}.png', 'idiom': 'mac', 'scale': scale,
+               'size': f'{pt}x{pt}'}
+              for pt in (16, 32, 128, 256, 512) for suffix, scale in (('', '1x'), ('@2x', '2x'))]
+    _write(_catalog('Mac') / 'AppIcon.appiconset', {'images': images},
+           [(OUT / i['filename'], i['filename']) for i in images])
+
+    _stack(_catalog('VisionPro') / 'AppIcon.solidimagestack', OUT / 'visionOS',
+           [('', '2x')], 'vision', kind='solidimagestack')
+
+    brand = _catalog('TV') / 'App Icon & Top Shelf Image.brandassets'
+    _write(brand, {'assets': [
+        {'filename': 'App Icon - App Store.imagestack', 'idiom': 'tv',
+         'role': 'primary-app-icon', 'size': '1280x768'},
+        {'filename': 'App Icon.imagestack', 'idiom': 'tv',
+         'role': 'primary-app-icon', 'size': '400x240'},
+        {'filename': 'Top Shelf Image Wide.imageset', 'idiom': 'tv',
+         'role': 'top-shelf-image-wide', 'size': '2320x720'},
+        {'filename': 'Top Shelf Image.imageset', 'idiom': 'tv',
+         'role': 'top-shelf-image', 'size': '1920x720'}]})
+    _stack(brand / 'App Icon - App Store.imagestack', OUT / 'tvOS/AppStore', [('', None)], 'tv')
+    _stack(brand / 'App Icon.imagestack', OUT / 'tvOS/Icon', [('', '1x'), ('@2x', '2x')], 'tv')
+    for name, stem in (('Top Shelf Image Wide', 'TopShelfWide'), ('Top Shelf Image', 'TopShelf')):
+        images = [{'idiom': 'tv', 'scale': '1x', 'filename': f'{stem}.png'},
+                  {'idiom': 'tv', 'scale': '2x', 'filename': f'{stem}@2x.png'}]
+        _write(brand / f'{name}.imageset', {'images': images},
+               [(OUT / 'tvOS' / i['filename'], i['filename']) for i in images])
+    print('Installed into', TARGETS)
+
+
+if __name__ == '__main__':
+    install()
