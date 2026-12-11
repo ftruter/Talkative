@@ -1,0 +1,255 @@
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// Why Apple's model did not produce a reply. Descriptions are written for the conversation view.
+enum SiriError: Error, Equatable, LocalizedError {
+    /// The device or its system software has no Apple model for apps to use.
+    case unsupported
+    /// A model exists but cannot be used right now; the text says why.
+    case unavailable(String)
+    case declined
+    case rateLimited
+    case failed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupported:
+            "Siri is not available on this device or this version of its software. Switch the LLM provider to Claude or xAI."
+        case .unavailable(let reason):
+            reason
+        case .declined:
+            "Siri declined to answer that."
+        case .rateLimited:
+            "Siri has reached its usage limit for now. Try again later."
+        case .failed(let message):
+            "Siri could not reply: \(message)"
+        }
+    }
+}
+
+/// The "Siri" LLM provider: Apple's on-device language model, through the FoundationModels
+/// framework. No API key is involved and nothing leaves the device.
+///
+/// Apple's larger Private Cloud Compute model is deliberately not used: without the
+/// `com.apple.developer.private-cloud-compute` entitlement, which Apple grants on request,
+/// touching it stops the app with a fatal error.
+enum Siri {
+    /// A conversation with Apple's model, or an error saying why this device cannot have one.
+    @MainActor
+    static func conversation(tools: MCPServer, transcript: [TranscriptTurn]) throws -> any LLMConversation {
+        #if canImport(FoundationModels) && !os(tvOS) && !os(watchOS)
+        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
+            return try SiriConversation(tools: tools, transcript: transcript)
+        }
+        #endif
+        // Apple has no on-device model on Apple TV or Apple Watch, or on systems before version 26.
+        throw SiriError.unsupported
+    }
+}
+
+#if canImport(FoundationModels) && !os(tvOS) && !os(watchOS)
+
+/// A conversation with Apple's on-device model that can call the app's tools.
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
+@MainActor
+final class SiriConversation: LLMConversation {
+    /// Much shorter than the other providers' prompt: given that one, the on-device model stops
+    /// calling tools and claims to have made changes it has not made.
+    static let system = """
+        You are Siri, the voice in the Talkative app. Your replies are read aloud, so answer in one \
+        or two plain spoken sentences with no markdown or lists, in the language the user speaks. \
+        Answer ordinary questions directly. To change a setting or check noise levels you must \
+        call a tool; never say you have done something without calling it.
+        """
+
+    private let tools: [SiriTool]
+    /// What has been said, kept apart from the session so a failed session can be replaced.
+    private(set) var turns: [TranscriptTurn]
+    private var session: LanguageModelSession?
+
+    /// - Parameter transcript: what was said before this provider joined the conversation.
+    init(tools server: MCPServer, transcript: [TranscriptTurn] = []) throws {
+        tools = try server.tools.map { tool in
+            try SiriTool(tool) { arguments in server.callTool(tool.name, arguments: arguments) }
+        }
+        turns = transcript
+        session = try Self.makeSession(tools: tools, turns: turns)
+    }
+
+    /// If the turn fails, the conversation is left as it was before.
+    func reply(to text: String) async throws -> String {
+        let reply: String
+        do {
+            reply = try await respond(to: text, in: try currentSession())
+        } catch where Self.isContextOverflow(error) && !turns.isEmpty {
+            // Apple's models have a small context window. Start again without the earlier turns
+            // rather than fail; the user still sees them on screen.
+            turns = []
+            session = nil
+            reply = try await respond(to: text, in: try currentSession())
+        }
+        turns += [TranscriptTurn(speaker: .user, text: text), TranscriptTurn(speaker: .assistant, text: reply)]
+        return reply
+    }
+
+    private func respond(to text: String, in session: LanguageModelSession) async throws -> String {
+        do {
+            return try await session.respond(to: text).content.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            // The session may hold half a turn. Drop it; the next message builds a fresh one.
+            self.session = nil
+            if Self.isContextOverflow(error) { throw error }
+            throw Self.describe(error)
+        }
+    }
+
+    private func currentSession() throws -> LanguageModelSession {
+        if let session { return session }
+        let fresh = try Self.makeSession(tools: tools, turns: turns)
+        session = fresh
+        return fresh
+    }
+
+    // MARK: Building sessions
+
+    private static func makeSession(tools: [SiriTool], turns: [TranscriptTurn]) throws -> LanguageModelSession {
+        let model = SystemLanguageModel.default
+        switch model.availability {
+        case .available:
+            return LanguageModelSession(model: model, tools: tools, transcript: transcript(tools: tools, turns: turns))
+        case .unavailable(.appleIntelligenceNotEnabled):
+            throw SiriError.unavailable("Siri needs Apple Intelligence, which is turned off. Turn it on in Settings.")
+        case .unavailable(.modelNotReady):
+            throw SiriError.unavailable("Siri's model is still being downloaded. Try again in a while.")
+        case .unavailable:
+            throw SiriError.unsupported
+        }
+    }
+
+    /// The instructions, tool definitions and earlier turns, in the form a session starts from.
+    static func transcript(tools: [SiriTool], turns: [TranscriptTurn]) -> Transcript {
+        var entries: [Transcript.Entry] = [
+            .instructions(Transcript.Instructions(
+                segments: [.text(Transcript.TextSegment(content: system))],
+                toolDefinitions: tools.map {
+                    Transcript.ToolDefinition(name: $0.name, description: $0.description, parameters: $0.parameters)
+                }))
+        ]
+        for turn in turns {
+            let segments: [Transcript.Segment] = [.text(Transcript.TextSegment(content: turn.text))]
+            switch turn.speaker {
+            case .user: entries.append(.prompt(Transcript.Prompt(segments: segments)))
+            case .assistant: entries.append(.response(Transcript.Response(assetIDs: [], segments: segments)))
+            }
+        }
+        return Transcript(entries: entries)
+    }
+
+    // MARK: Errors
+
+    // Systems before version 27 report failures as `GenerationError`; later ones use
+    // `LanguageModelError`.
+
+    private static func isContextOverflow(_ error: any Error) -> Bool {
+        if case LanguageModelSession.GenerationError.exceededContextWindowSize = error { return true }
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *), case LanguageModelError.contextSizeExceeded = error {
+            return true
+        }
+        return false
+    }
+
+    private static func describe(_ error: any Error) -> SiriError {
+        switch error {
+        case LanguageModelSession.GenerationError.guardrailViolation, LanguageModelSession.GenerationError.refusal:
+            return .declined
+        case LanguageModelSession.GenerationError.rateLimited:
+            return .rateLimited
+        default:
+            break
+        }
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *), let error = error as? LanguageModelError {
+            switch error {
+            case .guardrailViolation, .refusal: return .declined
+            case .rateLimited: return .rateLimited
+            default: break
+            }
+        }
+        return .failed(error.localizedDescription)
+    }
+}
+
+/// One of the app's MCP tools in the form Apple's model calls.
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, *)
+struct SiriTool: Tool {
+    let name: String
+    let description: String
+    let parameters: GenerationSchema
+    private let run: @MainActor @Sendable (JSONValue) -> JSONValue
+
+    init(_ tool: MCPTool, run: @escaping @MainActor @Sendable (JSONValue) -> JSONValue) throws {
+        name = tool.name
+        description = tool.description
+        parameters = try Self.schema(named: tool.name, from: tool.inputSchema)
+        self.run = run
+    }
+
+    /// Failures come back as text so the model can tell the user, as with the other providers.
+    @concurrent
+    func call(arguments: GeneratedContent) async throws -> String {
+        let json = (try? JSONDecoder().decode(JSONValue.self, from: Data(arguments.jsonString.utf8))) ?? [:]
+        let outcome = await run(json)
+        let text = (outcome["content"]?.arrayValue ?? []).compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
+        return outcome["isError"] == true ? "Error: " + text : text
+    }
+
+    /// Converts a tool's JSON Schema. Covers what the app's tools use: an object of string,
+    /// number, integer and boolean properties, with enums and numeric ranges.
+    static func schema(named name: String, from json: JSONValue) throws -> GenerationSchema {
+        var required: Set<String> = []
+        for item in json["required"]?.arrayValue ?? [] {
+            if let key = item.stringValue { required.insert(key) }
+        }
+        var properties: [DynamicGenerationSchema.Property] = []
+        if case .object(let declared)? = json["properties"] {
+            for (key, value) in declared.sorted(by: { $0.key < $1.key }) {
+                properties.append(DynamicGenerationSchema.Property(
+                    name: key,
+                    description: value["description"]?.stringValue,
+                    schema: propertySchema(named: "\(name)_\(key)", from: value),
+                    isOptional: !required.contains(key)))
+            }
+        }
+        let root = DynamicGenerationSchema(name: name, properties: properties)
+        return try GenerationSchema(root: root, dependencies: [])
+    }
+
+    private static func propertySchema(named name: String, from json: JSONValue) -> DynamicGenerationSchema {
+        let low = json["minimum"]?.numberValue
+        let high = json["maximum"]?.numberValue
+        switch json["type"]?.stringValue {
+        case "integer":
+            var guides: [GenerationGuide<Int>] = []
+            if let low { guides.append(.minimum(Int(low))) }
+            if let high { guides.append(.maximum(Int(high))) }
+            return DynamicGenerationSchema(type: Int.self, guides: guides)
+        case "number":
+            // No range guides: with them the on-device model rounds 1.5 to 1. The tool checks
+            // the range itself and its description states it.
+            return DynamicGenerationSchema(type: Double.self)
+        case "boolean":
+            return DynamicGenerationSchema(type: Bool.self)
+        default:
+            var choices: [String] = []
+            for item in json["enum"]?.arrayValue ?? [] {
+                if let choice = item.stringValue { choices.append(choice) }
+            }
+            return choices.isEmpty
+                ? DynamicGenerationSchema(type: String.self)
+                : DynamicGenerationSchema(name: name, anyOf: choices)
+        }
+    }
+}
+
+#endif

@@ -277,15 +277,6 @@ struct SendTests {
         #expect(model.messages.last?.text == "Fine now.")
     }
 
-    @Test("A provider without an integration says so")
-    func unconnectedProvider() async {
-        let model = AppModel()
-        model.llmProvider = .siri
-        await model.send("Hello")
-        #expect(model.messages.last?.role == .notice)
-        #expect(model.messages.last?.text.contains("Siri") == true)
-    }
-
     @Test("A reply is credited to the provider that was asked, even if a tool switches provider")
     func authorSurvivesProviderSwitch() async {
         let model = AppModel()

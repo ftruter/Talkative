@@ -41,6 +41,8 @@ final class AppModel {
     /// their own.
     @ObservationIgnored var claudeClient: ClaudeClient?
     @ObservationIgnored var xAIClient: XAIClient?
+    /// Builds the Siri conversation. Tests supply their own; otherwise Apple's model is used.
+    @ObservationIgnored var makeSiriConversation: ((MCPServer, [TranscriptTurn]) throws -> any LLMConversation)?
     /// The provider currently holding the conversation, and its copy of it.
     @ObservationIgnored private var conversation: (provider: LLMProvider, session: any LLMConversation)?
 
@@ -55,22 +57,18 @@ final class AppModel {
         // Remember who was asked: a tool call may switch provider before the reply arrives.
         let provider = llmProvider
         do {
-            guard let session = try conversation(with: provider) else {
-                messages.append(Message(role: .notice, text: "\(provider.name) is not connected yet. Switch the LLM provider to Claude or xAI."))
-                return
-            }
-            let reply = try await session.reply(to: text)
+            let reply = try await conversation(with: provider).reply(to: text)
             messages.append(Message(role: .assistant, text: reply, author: provider.name))
         } catch {
             messages.append(Message(role: .notice, text: error.localizedDescription))
         }
     }
 
-    /// The conversation with `provider`, or nil if that provider has no integration.
+    /// The conversation with `provider`.
     ///
     /// A provider that was not the last to reply starts from the visible conversation so far, so
     /// switching provider does not lose the thread.
-    private func conversation(with provider: LLMProvider) throws -> (any LLMConversation)? {
+    private func conversation(with provider: LLMProvider) throws -> any LLMConversation {
         if let conversation, conversation.provider == provider { return conversation.session }
         // Everything before the message being sent now.
         let transcript = TranscriptTurn.turns(from: Array(messages.dropLast()))
@@ -89,7 +87,7 @@ final class AppModel {
             guard let xAIClient else { throw XAIError.missingKey }
             session = XAIConversation(client: xAIClient, tools: mcp, transcript: transcript)
         case .siri:
-            return nil
+            session = try (makeSiriConversation ?? Siri.conversation)(mcp, transcript)
         }
         conversation = (provider, session)
         return session
