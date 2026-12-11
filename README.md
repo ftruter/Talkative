@@ -38,13 +38,24 @@ Scrolling conversation
 ## API keys
 
 These keys are short-lived and the application will need to be updated frequently to receive new hard-coded API keys
-See (file)[./secrets.json]
+See (file)[./.secrets.json] with general shape:-
+
+```json
+{
+    "ApiKeys": {
+        "ElevenLabs": "sk_...",
+        "xAI": "xai-...",
+        "Anthropic": "sk-ant-..."
+    }
+}
+```
 
 ## Project organisation
 
 ```
 Root/
 ├─.gitignore
+├─.secrets.json (not in repo)
 ├─README.md
 ├─talkative.xcodeproj/
 ├─Graphics/
