@@ -1,5 +1,11 @@
 # Talkative
 
+A voice interface to LLMs
+by Truter Dojo Limited
+Copyright 2026
+
+## Platforms
+
 This app runs on 
 - iOS (iPhone and iPad)
 - macOS (as a native Mac app)
