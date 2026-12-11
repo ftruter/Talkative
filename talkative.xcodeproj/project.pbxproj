@@ -17,7 +17,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		08358BFB0A12B80E6750C2F4 /* Talkative VisionPro.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative VisionPro.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2AE37BC08D28B01C3067001C /* Talkative Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative Mac.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3905D7917F2B3429490B01CF /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -25,15 +24,11 @@
 		5160A7C0F1E2D3B4A5968778 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		544B77C1FAAE26CCA16B936A /* Talkative Watch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative Watch.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		60409F02FE412EFD1444FCB5 /* Talkative iPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative iPad.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		993390D0A4D321DB5F8B2173 /* Talkative TV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Talkative TV.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		B549950C21B6BBAA2606ADB0 /* Tests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Tests;
-			sourceTree = "<group>";
-		};
 		06E1721185B6965B2F961A52 /* Mac */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Mac;
@@ -64,6 +59,11 @@
 			path = VisionPro;
 			sourceTree = "<group>";
 		};
+		B549950C21B6BBAA2606ADB0 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
 		B5DBC20476F823BEE1C5269A /* TV */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TV;
@@ -82,13 +82,6 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		C83E5E50804994C972E9D051 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		3A8355C0139DE53A5DA2787C /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -111,6 +104,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C122ADD0B9BF81BDC90AB5F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C83E5E50804994C972E9D051 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -186,27 +186,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		FB5BDAF40F71088308F0F591 /* Tests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 19C3ED96BF8CF288FF46FEB0 /* Build configuration list for PBXNativeTarget "Tests" */;
-			buildPhases = (
-				A014C38F3DBFBBA36B084D50 /* Sources */,
-				C83E5E50804994C972E9D051 /* Frameworks */,
-				7430FC4B39C1349856EF88D4 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				11F8789DBDAAEECBF4058910 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				B549950C21B6BBAA2606ADB0 /* Tests */,
-			);
-			name = Tests;
-			productName = Tests;
-			productReference = 7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
-		};
 		4123D2103F4DD48AE39B67CA /* iPhone */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 76F14DD24F1ACEE6B169B25C /* Build configuration list for PBXNativeTarget "iPhone" */;
@@ -214,6 +193,7 @@
 				D2E34F1B4FEFDBCB4BE65C09 /* Sources */,
 				E989F01D9483AF6BC4854B4E /* Frameworks */,
 				76032AD7CA817AD46D77A00B /* Resources */,
+				A0DA7B58AA9206AAB3EE9F53 /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -236,6 +216,7 @@
 				4A714FBF7753783204B8D768 /* Sources */,
 				9D4FCD832D75DDF10F852CBB /* Frameworks */,
 				FB4FD7E22671C3DD9BD8AEC0 /* Resources */,
+				76F7A8B92CFE8C51CF0D555C /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -258,6 +239,7 @@
 				3E7ECD9E3A75368C35A26664 /* Sources */,
 				CFF2064D948A3B2B63C68CE9 /* Frameworks */,
 				AB27E625A8C463EA3960D0DF /* Resources */,
+				F315EFF12EB927CFD690DA0E /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -279,6 +261,7 @@
 				EB01FACC4B2095DAD201FB45 /* Sources */,
 				3A8355C0139DE53A5DA2787C /* Frameworks */,
 				8FC58F0A183597143F137372 /* Resources */,
+				CD9D07739E02BD7560F4AC7B /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -301,6 +284,7 @@
 				84D8B5A14CDE2542C46910C0 /* Sources */,
 				3A85F14E9AB97AB5A2727C5C /* Frameworks */,
 				6512E468ECDBFAADCF0D4F48 /* Resources */,
+				7A9524DC70589A7A46186A7D /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -323,6 +307,7 @@
 				83374284C25F13C8086F3509 /* Sources */,
 				C122ADD0B9BF81BDC90AB5F2 /* Frameworks */,
 				58470538DC58F81BBB317ACC /* Resources */,
+				F1E996C4C9E731BA4997053E /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -338,6 +323,27 @@
 			productReference = 60409F02FE412EFD1444FCB5 /* Talkative iPad.app */;
 			productType = "com.apple.product-type.application";
 		};
+		FB5BDAF40F71088308F0F591 /* Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19C3ED96BF8CF288FF46FEB0 /* Build configuration list for PBXNativeTarget "Tests" */;
+			buildPhases = (
+				A014C38F3DBFBBA36B084D50 /* Sources */,
+				C83E5E50804994C972E9D051 /* Frameworks */,
+				7430FC4B39C1349856EF88D4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				11F8789DBDAAEECBF4058910 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B549950C21B6BBAA2606ADB0 /* Tests */,
+			);
+			name = Tests;
+			productName = Tests;
+			productReference = 7AE7DD5615C1FD065D98B3A1 /* Tests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -348,10 +354,6 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
-					FB5BDAF40F71088308F0F591 = {
-						CreatedOnToolsVersion = 27.0;
-						TestTargetID = 48C8E485E59E99BA885E5B62;
-					};
 					4123D2103F4DD48AE39B67CA = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -369,6 +371,10 @@
 					};
 					B9DCC86E10BB4F554C2AC4F9 = {
 						CreatedOnToolsVersion = 27.0;
+					};
+					FB5BDAF40F71088308F0F591 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 48C8E485E59E99BA885E5B62;
 					};
 				};
 			};
@@ -398,13 +404,6 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		7430FC4B39C1349856EF88D4 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		58470538DC58F81BBB317ACC /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -413,6 +412,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		6512E468ECDBFAADCF0D4F48 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7430FC4B39C1349856EF88D4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -449,14 +455,130 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXSourcesBuildPhase section */
-		A014C38F3DBFBBA36B084D50 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
+/* Begin PBXShellScriptBuildPhase section */
+		A0DA7B58AA9206AAB3EE9F53 /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
 			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
 		};
+		F1E996C4C9E731BA4997053E /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
+		};
+		7A9524DC70589A7A46186A7D /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
+		};
+		76F7A8B92CFE8C51CF0D555C /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
+		};
+		CD9D07739E02BD7560F4AC7B /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
+		};
+		F315EFF12EB927CFD690DA0E /* Bundle API Keys */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle API Keys";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
 		3E7ECD9E3A75368C35A26664 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -479,6 +601,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		84D8B5A14CDE2542C46910C0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A014C38F3DBFBBA36B084D50 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -510,42 +639,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		F6A1471833F8356EC12193A4 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
-			};
-			name = Debug;
-		};
-		B9989B0DD7EB99EFF1662E80 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
-			};
-			name = Release;
-		};
 		27F4961D3E7565E3FA552B4A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -613,7 +706,7 @@
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
@@ -698,7 +791,7 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -863,6 +956,24 @@
 			};
 			name = Release;
 		};
+		B9989B0DD7EB99EFF1662E80 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
+			};
+			name = Release;
+		};
 		F4F8B81C2240DA0F41290DBB /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -915,6 +1026,24 @@
 				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		F6A1471833F8356EC12193A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).talkative.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Talkative Mac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Talkative Mac";
 			};
 			name = Debug;
 		};

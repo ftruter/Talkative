@@ -63,9 +63,15 @@ struct STTLanguage: Identifiable, Hashable, Sendable {
 }
 
 struct Message: Identifiable, Hashable, Sendable {
-    enum Role: Sendable { case user, assistant }
+    enum Role: Sendable {
+        case user, assistant
+        /// Something the app itself needs to say, such as an error.
+        case notice
+    }
 
     let id = UUID()
     let role: Role
     let text: String
+    /// Which LLM wrote an assistant message.
+    var author: String?
 }

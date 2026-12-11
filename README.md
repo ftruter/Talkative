@@ -58,6 +58,8 @@ See (file)[./.secrets.json] with general shape:-
 
 This file is not in the repository. Create it yourself and add your own API keys in.
 
+Each build copies the file into the app as `Secrets.json`, so rebuild after changing a key. Without the file the app still builds, and says in the conversation that a key is missing. Anyone with a copy of a built app can read the keys out of it, so do not distribute builds.
+
 ## Signing
 
 Simulator builds need no setup. To run on a real device you need to supply your own Apple development team, and it must stay out of the repository.

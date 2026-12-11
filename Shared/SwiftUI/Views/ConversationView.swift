@@ -3,21 +3,28 @@ import SwiftUI
 /// The scrolling conversation, which follows the newest message.
 struct ConversationView: View {
     var messages: [Message]
-    var assistantName: String
+    var isResponding = false
 
     var body: some View {
-        if messages.isEmpty {
+        if messages.isEmpty && !isResponding {
             ContentUnavailableView(
                 "No conversation yet",
                 systemImage: "bubble.left.and.bubble.right",
-                description: Text("Start listening and say something."))
+                description: Text("Type a message to start."))
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(messages) { message in
-                            MessageBubble(message: message, assistantName: assistantName)
+                            MessageBubble(message: message)
                                 .id(message.id)
+                        }
+                        if isResponding {
+                            ProgressView()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.leading, 8)
+                                .id(Self.progressID)
+                                .accessibilityLabel("Waiting for a reply")
                         }
                     }
                     .padding()
@@ -27,14 +34,18 @@ struct ConversationView: View {
                 .onChange(of: messages.count) {
                     withAnimation { proxy.scrollTo(messages.last?.id, anchor: .bottom) }
                 }
+                .onChange(of: isResponding) {
+                    if isResponding { withAnimation { proxy.scrollTo(Self.progressID, anchor: .bottom) } }
+                }
             }
         }
     }
+
+    private static let progressID = "progress"
 }
 
 private struct MessageBubble: View {
     var message: Message
-    var assistantName: String
 
     private var isUser: Bool { message.role == .user }
 
@@ -46,8 +57,20 @@ private struct MessageBubble: View {
     #endif
 
     var body: some View {
+        if message.role == .notice {
+            Label(message.text, systemImage: "exclamationmark.circle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+        } else {
+            bubble
+        }
+    }
+
+    private var bubble: some View {
         VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
-            Text(isUser ? "You" : assistantName)
+            Text(isUser ? "You" : message.author ?? "Assistant")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(message.text)
@@ -68,6 +91,6 @@ private struct MessageBubble: View {
 
 #if DEBUG
 #Preview {
-    ConversationView(messages: AppModel.sampleMessages, assistantName: "Claude")
+    ConversationView(messages: AppModel.sampleMessages, isResponding: true)
 }
 #endif

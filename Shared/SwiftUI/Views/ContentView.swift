@@ -55,11 +55,8 @@ struct ContentView: View {
                 .padding([.horizontal, .top])
                 .padding(.bottom, 8)
             #endif
-            ConversationView(messages: model.messages, assistantName: model.llmProvider.name)
-            #if !os(watchOS)
-            ListenButton(model: model)
-                .padding()
-            #endif
+            ConversationView(messages: model.messages, isResponding: model.isResponding)
+            ComposeBar(model: model)
         }
     }
 
