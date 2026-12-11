@@ -2,47 +2,6 @@ import Foundation
 import Testing
 @testable import Talkative
 
-/// Stands in for the network: records each request and plays back queued responses.
-private final class StubAPI: @unchecked Sendable {
-    private let lock = NSLock()
-    private var queue: [(status: Int, body: JSONValue)]
-    private var recorded: [URLRequest] = []
-
-    init(_ responses: [(status: Int, body: JSONValue)]) {
-        queue = responses
-    }
-
-    var requests: [URLRequest] { lock.withLock { recorded } }
-
-    /// The JSON body of each request, in order.
-    var bodies: [JSONValue] {
-        requests.map { (try? JSONDecoder().decode(JSONValue.self, from: $0.httpBody ?? Data())) ?? .null }
-    }
-
-    var client: ClaudeClient {
-        ClaudeClient(apiKey: "test-key", transport: { [self] request in
-            let next = lock.withLock {
-                recorded.append(request)
-                return queue.isEmpty ? (status: 500, body: JSONValue.null) : queue.removeFirst()
-            }
-            let response = HTTPURLResponse(
-                url: request.url!, statusCode: next.status, httpVersion: nil, headerFields: nil)!
-            return (Data(next.body.jsonText.utf8), response)
-        }, retryDelays: [.zero, .zero])
-    }
-}
-
-private func reply(_ content: [JSONValue], stop: String = "end_turn") -> (status: Int, body: JSONValue) {
-    (200, ["id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
-           "content": .array(content), "stop_reason": .string(stop)])
-}
-
-private func text(_ value: String) -> JSONValue { ["type": "text", "text": .string(value)] }
-
-private func failure(_ status: Int, _ type: String, _ message: String) -> (status: Int, body: JSONValue) {
-    (status, ["type": "error", "error": ["type": .string(type), "message": .string(message)]])
-}
-
 @Suite("Claude client")
 struct ClaudeClientTests {
     @Test("Requests carry the key, API version and fallback beta, and go to the Messages endpoint")
@@ -318,13 +277,13 @@ struct SendTests {
         #expect(model.messages.last?.text == "Fine now.")
     }
 
-    @Test("Providers without an integration say so", arguments: [LLMProvider.siri, .xAI])
-    func otherProviders(provider: LLMProvider) async {
+    @Test("A provider without an integration says so")
+    func unconnectedProvider() async {
         let model = AppModel()
-        model.llmProvider = provider
+        model.llmProvider = .siri
         await model.send("Hello")
         #expect(model.messages.last?.role == .notice)
-        #expect(model.messages.last?.text.contains(provider.name) == true)
+        #expect(model.messages.last?.text.contains("Siri") == true)
     }
 
     @Test("A reply is credited to the provider that was asked, even if a tool switches provider")

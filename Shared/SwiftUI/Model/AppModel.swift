@@ -37,9 +37,12 @@ final class AppModel {
         #endif
     }
 
-    /// Client for Claude. Built from the bundled API key on first use; tests supply their own.
+    /// Clients for the LLM providers. Built from the bundled API keys on first use; tests supply
+    /// their own.
     @ObservationIgnored var claudeClient: ClaudeClient?
-    @ObservationIgnored private var claude: ClaudeConversation?
+    @ObservationIgnored var xAIClient: XAIClient?
+    /// The provider currently holding the conversation, and its copy of it.
+    @ObservationIgnored private var conversation: (provider: LLMProvider, session: any LLMConversation)?
 
     /// Adds what the user said to the conversation and fetches the LLM's reply.
     func send(_ text: String) async {
@@ -52,27 +55,44 @@ final class AppModel {
         // Remember who was asked: a tool call may switch provider before the reply arrives.
         let provider = llmProvider
         do {
-            switch provider {
-            case .claude:
-                let reply = try await claudeConversation().reply(to: text)
-                messages.append(Message(role: .assistant, text: reply, author: provider.name))
-            case .siri, .xAI:
-                messages.append(Message(role: .notice, text: "\(provider.name) is not connected yet. Switch the LLM provider to Claude."))
+            guard let session = try conversation(with: provider) else {
+                messages.append(Message(role: .notice, text: "\(provider.name) is not connected yet. Switch the LLM provider to Claude or xAI."))
+                return
             }
+            let reply = try await session.reply(to: text)
+            messages.append(Message(role: .assistant, text: reply, author: provider.name))
         } catch {
             messages.append(Message(role: .notice, text: error.localizedDescription))
         }
     }
 
-    private func claudeConversation() throws -> ClaudeConversation {
-        if let claude { return claude }
-        if claudeClient == nil, let key = Secrets.load().anthropic {
-            claudeClient = ClaudeClient(apiKey: key)
+    /// The conversation with `provider`, or nil if that provider has no integration.
+    ///
+    /// A provider that was not the last to reply starts from the visible conversation so far, so
+    /// switching provider does not lose the thread.
+    private func conversation(with provider: LLMProvider) throws -> (any LLMConversation)? {
+        if let conversation, conversation.provider == provider { return conversation.session }
+        // Everything before the message being sent now.
+        let transcript = TranscriptTurn.turns(from: Array(messages.dropLast()))
+        let session: any LLMConversation
+        switch provider {
+        case .claude:
+            if claudeClient == nil, let key = Secrets.load().anthropic {
+                claudeClient = ClaudeClient(apiKey: key)
+            }
+            guard let claudeClient else { throw ClaudeError.missingKey }
+            session = ClaudeConversation(client: claudeClient, tools: mcp, transcript: transcript)
+        case .xAI:
+            if xAIClient == nil, let key = Secrets.load().xAI {
+                xAIClient = XAIClient(apiKey: key)
+            }
+            guard let xAIClient else { throw XAIError.missingKey }
+            session = XAIConversation(client: xAIClient, tools: mcp, transcript: transcript)
+        case .siri:
+            return nil
         }
-        guard let claudeClient else { throw ClaudeError.missingKey }
-        let conversation = ClaudeConversation(client: claudeClient, tools: mcp)
-        claude = conversation
-        return conversation
+        conversation = (provider, session)
+        return session
     }
 
     func toggleListening() {

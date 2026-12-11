@@ -6,36 +6,24 @@ import Foundation
 /// received and history is only ever appended to: the API requires earlier turns, including
 /// their thinking blocks, to come back unchanged.
 @MainActor
-final class ClaudeConversation {
-    static let system = """
-        You are the voice in Talkative, an app for trying out speech-to-text and text-to-speech. \
-        The user speaks to you and hears your reply read aloud by a synthetic voice, so write the \
-        way a person talks: plain sentences, no markdown, lists, headings, emoji or symbols that \
-        would sound odd when spoken. Keep replies to a sentence or two unless the user asks for \
-        more. Reply in the language the user is speaking.
-
-        What you receive is a transcription and may contain recognition mistakes; if a message \
-        makes no sense, ask the user to repeat it rather than guessing.
-
-        Your tools read the microphone's noise levels and change the app's settings: the voice \
-        and LLM providers, the voice, and the speaking speed. Use them when the user asks about \
-        audio quality or asks for a change, then say briefly what you found or did.
-        """
+final class ClaudeConversation: LLMConversation {
+    static let system = VoicePrompt.system(assistant: "Claude")
 
     /// Tool calls can chain, but a spoken reply should not take this many rounds.
     static let maxToolRounds = 8
 
     private let client: ClaudeClient
     private let tools: MCPServer
-    private(set) var history: [JSONValue] = []
+    private(set) var history: [JSONValue]
 
-    init(client: ClaudeClient, tools: MCPServer) {
+    /// - Parameter transcript: what was said before this provider joined the conversation.
+    init(client: ClaudeClient, tools: MCPServer, transcript: [TranscriptTurn] = []) {
         self.client = client
         self.tools = tools
+        history = transcript.map { ["role": .string($0.speaker.rawValue), "content": .string($0.text)] }
     }
 
-    /// Sends what the user said and returns Claude's reply, running any tools it calls on the way.
-    /// If the turn fails, the history is left as it was before.
+    /// Runs any tools Claude calls on the way. If the turn fails, the history is left as it was before.
     func reply(to text: String) async throws -> String {
         let checkpoint = history.count
         do {
