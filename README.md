@@ -58,6 +58,8 @@ See (file)[./.secrets.json] with general shape:-
 
 This file is not in the repository. Create it yourself and add your own API keys in.
 
+While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is fetching or speaking a reply, so it does not answer itself.
+
 Replies are spoken with the ElevenLabs voice selected in the controls, whose list is fetched from the account the key belongs to. xAI voices are not connected yet, so replies are silent while xAI is the voice provider.
 
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is unavailable there.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Why a request to xAI did not produce a reply. Descriptions are written for the conversation view.
+/// Why a request to xAI did not produce a reply or a transcription. Descriptions are written for the conversation view.
 enum XAIError: Error, Equatable, LocalizedError {
     case missingKey
     case api(status: Int, message: String)
@@ -15,7 +15,7 @@ enum XAIError: Error, Equatable, LocalizedError {
         case .api(status: 401, _), .api(status: 403, _):
             "The xAI API key was rejected. Keys are short-lived: update .secrets.json and rebuild."
         case .api(_, let message):
-            "xAI could not reply: \(message)"
+            "xAI reported an error: \(message)"
         case .invalidResponse:
             "xAI sent a reply this app could not read."
         case .incomplete:
@@ -26,7 +26,7 @@ enum XAIError: Error, Equatable, LocalizedError {
     }
 }
 
-/// Sends requests to xAI's Responses API over plain HTTPS.
+/// Sends requests to xAI's Responses and speech-to-text APIs over plain HTTPS.
 struct XAIClient: Sendable {
     static let model = "grok-4.7"
     static let endpoint = URL(string: "https://api.x.ai/v1/responses")!
@@ -71,6 +71,39 @@ struct XAIClient: Sendable {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.httpBody = Data(body.jsonText.utf8)
         return request
+    }
+
+    // MARK: Transcription
+
+    static let transcriptionEndpoint = URL(string: "https://api.x.ai/v1/stt")!
+
+    /// What was said in a WAV recording, or an empty string if nothing was.
+    func transcribe(wav: Data, language: STTLanguage) async throws -> String {
+        let request = makeTranscriptionRequest(wav: wav, language: language)
+        let (data, response) = try await LLMTransport.send(request, via: transport, retryDelays: retryDelays)
+        let body = try? JSONDecoder().decode(JSONValue.self, from: data)
+        guard response.statusCode == 200 else {
+            throw XAIError.api(status: response.statusCode, message: Self.errorMessage(in: body, status: response.statusCode))
+        }
+        guard let text = body?["text"]?.stringValue else { throw XAIError.invalidResponse }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func makeTranscriptionRequest(wav: Data, language: STTLanguage) -> URLRequest {
+        var form = MultipartForm()
+        form.add("language", Self.transcriptionLanguage(for: language))
+        // xAI reads the options first: the file has to be the last field.
+        form.add(file: "file", filename: "speech.wav", type: "audio/wav", data: wav)
+        var request = URLRequest(url: Self.transcriptionEndpoint)
+        request.timeoutInterval = 60
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        form.apply(to: &request)
+        return request
+    }
+
+    /// xAI tells regions apart for Spanish and Portuguese only; other languages go without one.
+    static func transcriptionLanguage(for language: STTLanguage) -> String {
+        ["es", "pt"].contains(language.languageCode) ? language.id : language.languageCode
     }
 
     /// xAI's error bodies are not documented, so accept the common shapes.

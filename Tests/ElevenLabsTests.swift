@@ -97,7 +97,7 @@ struct ElevenLabsClientTests {
         #expect(ElevenLabsError.missingKey.localizedDescription.contains(".secrets.json"))
         #expect(ElevenLabsError.api(status: 401, code: nil, message: "x").localizedDescription.contains("rejected"))
         #expect(ElevenLabsError.api(status: 400, code: nil, message: "Bad thing").localizedDescription
-            == "ElevenLabs could not speak: Bad thing")
+            == "ElevenLabs reported an error: Bad thing")
     }
 }
 

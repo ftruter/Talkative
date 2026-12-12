@@ -1,7 +1,8 @@
 import AVFoundation
 import Observation
 
-/// Tracks the current microphone and speaker, and meters the microphone while listening.
+/// Tracks the current microphone and speaker and, while listening, meters the microphone and
+/// picks out what the user says.
 @MainActor
 @Observable
 final class AudioMonitor {
@@ -17,6 +18,13 @@ final class AudioMonitor {
     private(set) var history = LevelHistory()
     /// Why listening could not start, if it could not.
     private(set) var problem: String?
+
+    /// Receives each thing the user says, once they pause.
+    @ObservationIgnored var onUtterance: ((Utterance) -> Void)?
+    /// Asked before each buffer whether speech should be picked out of it. While this says no,
+    /// say because the app itself is talking, the input is metered but not kept.
+    @ObservationIgnored var shouldCapture: () -> Bool = { true }
+    @ObservationIgnored private var detector = UtteranceDetector()
 
     @ObservationIgnored private let engine = AVAudioEngine()
 
@@ -50,10 +58,13 @@ final class AudioMonitor {
                 problem = "No microphone is connected."
                 return
             }
-            Self.installMeter(on: input, format: format) { [weak self] power, bands in
+            let sampleRate = format.sampleRate
+            Self.installMeter(on: input, format: format) { [weak self] power, bands, samples in
                 Task { @MainActor in
                     guard let self, self.isRunning else { return }
-                    self.ingest(power: power, bands: bands, at: ProcessInfo.processInfo.systemUptime)
+                    self.ingest(
+                        power: power, bands: bands, samples: samples, sampleRate: sampleRate,
+                        at: ProcessInfo.processInfo.systemUptime)
                 }
             }
             engine.prepare()
@@ -70,6 +81,9 @@ final class AudioMonitor {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         isRunning = false
+        // Stopping mid-sentence still sends what was said.
+        let unfinished = detector.finish()
+        if let unfinished, shouldCapture() { onUtterance?(unfinished) }
         spectrum = [Float](repeating: 0, count: Spectrum.bandCount)
         smoothedBands = spectrum
         level = 0
@@ -81,9 +95,16 @@ final class AudioMonitor {
         speakerOutput = route.speaker
     }
 
-    /// Records one buffer: its mean-square power into the history, and its frequency bands onto
-    /// the sound animation.
-    func ingest(power: Float, bands: [Float] = [], at time: TimeInterval) {
+    /// Records one buffer: its mean-square power into the history, its frequency bands onto the
+    /// sound animation, and its samples toward the utterance being spoken.
+    func ingest(
+        power: Float, bands: [Float] = [], samples: [Float] = [], sampleRate: Double = 0, at time: TimeInterval
+    ) {
+        if !shouldCapture() {
+            detector.discard()
+        } else if let utterance = detector.ingest(samples: samples, power: power, sampleRate: sampleRate) {
+            onUtterance?(utterance)
+        }
         history.append(power: power, at: time)
         let decibels = 10 * log10(max(power, 1e-10))
         // Map -55 dB...-5 dB onto 0...1.
@@ -95,7 +116,7 @@ final class AudioMonitor {
     private nonisolated static func installMeter(
         on node: AVAudioNode,
         format: AVAudioFormat,
-        report: @escaping @Sendable (_ power: Float, _ bands: [Float]) -> Void
+        report: @escaping @Sendable (_ power: Float, _ bands: [Float], _ samples: [Float]) -> Void
     ) {
         // Small buffers keep the animation lively: about 45 updates a second.
         node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
@@ -106,8 +127,8 @@ final class AudioMonitor {
             for index in 0..<count {
                 sum += samples[index] * samples[index]
             }
-            let bands = Spectrum.magnitudes(of: UnsafeBufferPointer(start: samples, count: count))
-            report(sum / Float(count), bands)
+            let buffer = UnsafeBufferPointer(start: samples, count: count)
+            report(sum / Float(count), Spectrum.magnitudes(of: buffer), Array(buffer))
         }
     }
 }

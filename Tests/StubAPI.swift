@@ -89,6 +89,19 @@ func voicePage(_ voices: [(id: String, name: String)], next: String? = nil) -> S
     ])
 }
 
+/// What ElevenLabs returns for a transcription.
+func scribe(_ text: String) -> StubAPI.Response {
+    (200, ["language_code": "eng", "language_probability": 1, "text": .string(text), "words": []])
+}
+
+/// What xAI returns for a transcription.
+func grokTranscript(_ text: String) -> StubAPI.Response {
+    (200, ["text": .string(text), "language": "en", "duration": 1.5, "words": []])
+}
+
+/// A second of speech-like sound, for the model to transcribe.
+let spoken = Utterance(samples: (0..<16_000).map { 0.3 * sin(Float($0) * 0.2) }, sampleRate: 16_000)
+
 /// Stands in for synthesized audio; the stub player never decodes it.
 let audio: StubAPI.Response = (200, "mp3-bytes")
 

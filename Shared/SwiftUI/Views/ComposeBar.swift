@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Typed input for the conversation, beside the Listen button.
-///
-/// Typing stands in for speech until speech-to-text is connected.
+/// Typed input for the conversation, beside the Listen button: an alternative to speaking.
 struct ComposeBar: View {
     var model: AppModel
     @State private var draft = ""
