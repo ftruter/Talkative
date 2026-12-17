@@ -4,6 +4,8 @@ A voice interface to LLMs
 by Truter Dojo Limited
 Copyright 2026
 
+This repository is listed on [truter.world](https://truter.world).
+
 ## Platforms
 
 This app runs on 
