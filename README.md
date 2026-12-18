@@ -60,7 +60,9 @@ See (file)[./.secrets.json] with general shape:-
 
 This file is not in the repository. Create it yourself and add your own API keys in.
 
-While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is fetching or speaking a reply, so it does not answer itself.
+While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is waiting for the LLM, so one thing is answered at a time.
+
+A conversation can run without touching the screen: turn Listen on once, then speak, pause, and hear the reply. To cut a reply short, talk over it; the reply stops and what you said is sent once you pause. This relies on the system's echo cancellation, which removes the app's own voice from the microphone input so that it does not answer itself. Where echo cancellation cannot be turned on, the app instead stops taking in speech until the reply has finished, and a reply cannot be interrupted by voice.
 
 Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
 

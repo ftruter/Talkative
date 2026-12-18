@@ -50,6 +50,7 @@ final class AppModel {
         audio.onUtterance = { [weak self] utterance in
             Task { await self?.hear(utterance) }
         }
+        audio.onSpeechStart = { [weak self] in self?.interrupt() }
         #if DEBUG
         // Launch with `-sampleConversation YES` to see the conversation populated.
         if UserDefaults.standard.bool(forKey: "sampleConversation") {
@@ -89,10 +90,18 @@ final class AppModel {
 
     // MARK: Speech-to-text
 
-    /// False while the app is busy with the last thing said or is talking itself, so that it
-    /// does not transcribe its own voice.
+    /// False while the app is busy with the last thing said. While the app is talking it can
+    /// only hear if its own voice is being removed from the microphone input; otherwise it would
+    /// transcribe itself.
     var canHear: Bool {
-        !isResponding && !isTranscribing && !speechInProgress
+        !isResponding && !isTranscribing && (!speechInProgress || audio.cancelsEcho)
+    }
+
+    /// The user has started to speak: a reply being fetched or spoken gives way, and what they
+    /// say arrives through `hear` once they pause.
+    func interrupt() {
+        guard speechInProgress else { return }
+        stopSpeaking()
     }
 
     /// Transcribes what the user said with the selected voice provider, in the selected language,
