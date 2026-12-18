@@ -76,7 +76,7 @@ struct XAIClientTests {
 
     @Test("Errors read as sentences for the conversation view")
     func descriptions() {
-        #expect(XAIError.missingKey.localizedDescription.contains(".secrets.json"))
+        #expect(XAIError.missingKey.localizedDescription.contains("API keys in the controls"))
         #expect(XAIError.api(status: 401, message: "x").localizedDescription.contains("rejected"))
         #expect(XAIError.api(status: 400, message: "Bad thing").localizedDescription == "xAI reported an error: Bad thing")
     }

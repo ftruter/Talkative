@@ -17,6 +17,8 @@ final class AppModel {
     /// True while a reply is being spoken.
     private(set) var isSpeaking = false
     var llmProvider: LLMProvider = .claude
+    /// The LLM providers offered in the controls and to the `select_provider` tool.
+    var llmProviders = LLMProvider.usable
     var voice: Voice = VoiceProvider.elevenLabs.voices[0]
     var language: STTLanguage = .preferred
     /// Speaker speed multiplier, within `speedRange`.
@@ -41,6 +43,7 @@ final class AppModel {
         // Hosting unit tests launches the app; it must not reach the network or make sound then.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             model.speechPlayer = SpeechPlayer()
+            model.keys = KeychainKeys()
         }
         return model
     }
@@ -50,6 +53,7 @@ final class AppModel {
         audio.onUtterance = { [weak self] utterance in
             Task { await self?.hear(utterance) }
         }
+        audio.onSpeechStart = { [weak self] in self?.interrupt() }
         #if DEBUG
         // Launch with `-sampleConversation YES` to see the conversation populated.
         if UserDefaults.standard.bool(forKey: "sampleConversation") {
@@ -58,7 +62,49 @@ final class AppModel {
         #endif
     }
 
-    /// Clients for the LLM providers. Built from the bundled API keys on first use; tests supply
+    // MARK: API keys
+
+    /// Where API keys are kept. A plain `AppModel()` keeps them in memory; the running app uses the
+    /// Keychain.
+    @ObservationIgnored var keys: any APIKeyStoring = MemoryKeys() {
+        didSet { providersWithKey = Self.providers(withKeyIn: keys) }
+    }
+    /// The providers a key is stored for. The keys themselves are never shown.
+    private(set) var providersWithKey: Set<APIKeyProvider> = []
+
+    private static func providers(withKeyIn keys: any APIKeyStoring) -> Set<APIKeyProvider> {
+        Set(APIKeyProvider.allCases.filter { keys.key(for: $0) != nil })
+    }
+
+    /// Stores the key the user entered for `provider`, or removes the stored one if `key` is blank.
+    /// The next request to that provider uses it.
+    func setKey(_ key: String, for provider: APIKeyProvider) throws {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        try keys.setKey(key.isEmpty ? nil : key, for: provider)
+        providersWithKey = Self.providers(withKeyIn: keys)
+        // Drop whatever was built with the old key. A dropped conversation restarts from the
+        // visible messages, so the thread is kept.
+        switch provider {
+        case .elevenLabs:
+            elevenLabsClient = nil
+            forgetVoices(of: .elevenLabs)
+        case .anthropic:
+            claudeClient = nil
+            if conversation?.provider == .claude { conversation = nil }
+        case .xAI:
+            xAIClient = nil
+            if conversation?.provider == .xAI { conversation = nil }
+            forgetVoices(of: .xAI)
+        }
+    }
+
+    /// Another key may belong to an account with other voices, so the list is fetched again.
+    private func forgetVoices(of provider: VoiceProvider) {
+        catalog[provider] = nil
+        if voiceProvider == provider, !voices.contains(voice) { voice = voices[0] }
+    }
+
+    /// Clients for the LLM providers. Built from the stored API keys on first use; tests supply
     /// their own.
     @ObservationIgnored var claudeClient: ClaudeClient?
     @ObservationIgnored var xAIClient: XAIClient?
@@ -89,10 +135,18 @@ final class AppModel {
 
     // MARK: Speech-to-text
 
-    /// False while the app is busy with the last thing said or is talking itself, so that it
-    /// does not transcribe its own voice.
+    /// False while the app is busy with the last thing said. While the app is talking it can
+    /// only hear if its own voice is being removed from the microphone input; otherwise it would
+    /// transcribe itself.
     var canHear: Bool {
-        !isResponding && !isTranscribing && !speechInProgress
+        !isResponding && !isTranscribing && (!speechInProgress || audio.cancelsEcho)
+    }
+
+    /// The user has started to speak: a reply being fetched or spoken gives way, and what they
+    /// say arrives through `hear` once they pause.
+    func interrupt() {
+        guard speechInProgress else { return }
+        stopSpeaking()
     }
 
     /// Transcribes what the user said with the selected voice provider, in the selected language,
@@ -119,7 +173,7 @@ final class AppModel {
     }
 
     private func xAI() throws -> XAIClient {
-        if xAIClient == nil, let key = Secrets.load().xAI {
+        if xAIClient == nil, let key = keys.key(for: .xAI) {
             xAIClient = XAIClient(apiKey: key)
         }
         guard let xAIClient else { throw XAIError.missingKey }
@@ -128,7 +182,7 @@ final class AppModel {
 
     // MARK: Voices and speech
 
-    /// Client for ElevenLabs. Built from the bundled API key on first use; tests supply their own.
+    /// Client for ElevenLabs. Built from the stored API key on first use; tests supply their own.
     @ObservationIgnored var elevenLabsClient: ElevenLabsClient?
     /// Plays spoken replies. Nil means replies are shown but not spoken.
     @ObservationIgnored var speechPlayer: (any SpeechPlaying)?
@@ -169,7 +223,7 @@ final class AppModel {
     }
 
     private func elevenLabs() throws -> ElevenLabsClient {
-        if elevenLabsClient == nil, let key = Secrets.load().elevenLabs {
+        if elevenLabsClient == nil, let key = keys.key(for: .elevenLabs) {
             elevenLabsClient = ElevenLabsClient(apiKey: key)
         }
         guard let elevenLabsClient else { throw ElevenLabsError.missingKey }
@@ -230,7 +284,7 @@ final class AppModel {
         let session: any LLMConversation
         switch provider {
         case .claude:
-            if claudeClient == nil, let key = Secrets.load().anthropic {
+            if claudeClient == nil, let key = keys.key(for: .anthropic) {
                 claudeClient = ClaudeClient(apiKey: key)
             }
             guard let claudeClient else { throw ClaudeError.missingKey }

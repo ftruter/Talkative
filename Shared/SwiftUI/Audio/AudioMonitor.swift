@@ -24,7 +24,18 @@ final class AudioMonitor {
     /// Asked before each buffer whether speech should be picked out of it. While this says no,
     /// say because the app itself is talking, the input is metered but not kept.
     @ObservationIgnored var shouldCapture: () -> Bool = { true }
+    /// Called once for each utterance, when the user has clearly started to speak and well before
+    /// they pause. A spoken reply gives way to it.
+    @ObservationIgnored var onSpeechStart: (() -> Void)?
+    /// True while the system is removing the app's own output from the microphone input, so the
+    /// microphone can stay open while a reply is spoken. Set when listening starts.
+    var cancelsEcho = false
+    /// Loud sound must last this long to count as the user starting to speak. Longer than the
+    /// detector's own onset, so a cough or a knock does not cut a reply short.
+    static let speechStart: TimeInterval = 0.3
     @ObservationIgnored private var detector = UtteranceDetector()
+    /// True once `onSpeechStart` has been called for the utterance in progress.
+    @ObservationIgnored private var announcedSpeech = false
 
     @ObservationIgnored private let engine = AVAudioEngine()
 
@@ -52,28 +63,54 @@ final class AudioMonitor {
                 problem = "No microphone is connected."
                 return
             }
-            let input = engine.inputNode
-            let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else {
-                problem = "No microphone is connected."
-                return
+            // Echo cancellation is what lets the user talk over a reply. Where the system will
+            // not provide it, listening still works and pauses while the app speaks.
+            do {
+                try run(cancellingEcho: true)
+            } catch {
+                try run(cancellingEcho: false)
             }
-            let sampleRate = format.sampleRate
-            Self.installMeter(on: input, format: format) { [weak self] power, bands, samples in
-                Task { @MainActor in
-                    guard let self, self.isRunning else { return }
-                    self.ingest(
-                        power: power, bands: bands, samples: samples, sampleRate: sampleRate,
-                        at: ProcessInfo.processInfo.systemUptime)
-                }
-            }
-            engine.prepare()
-            try engine.start()
             isRunning = true
         } catch {
-            engine.inputNode.removeTap(onBus: 0)
             problem = error.localizedDescription
         }
+    }
+
+    /// Starts the engine with the meter on the microphone.
+    private func run(cancellingEcho: Bool) throws {
+        let input = engine.inputNode
+        // Voice processing can only change while the engine is stopped, and changes the format.
+        if input.isVoiceProcessingEnabled != cancellingEcho {
+            try input.setVoiceProcessingEnabled(cancellingEcho)
+        }
+        #if os(iOS) || os(macOS) || os(visionOS)
+        if cancellingEcho {
+            // Voice processing turns other sound down, the app's own replies included. Ask for
+            // the least of that.
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(
+                enableAdvancedDucking: false, duckingLevel: .min)
+        }
+        #endif
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioMonitorError.noMicrophone }
+        let sampleRate = format.sampleRate
+        Self.installMeter(on: input, format: format) { [weak self] power, bands, samples in
+            Task { @MainActor in
+                guard let self, self.isRunning else { return }
+                self.ingest(
+                    power: power, bands: bands, samples: samples, sampleRate: sampleRate,
+                    at: ProcessInfo.processInfo.systemUptime)
+            }
+        }
+        do {
+            engine.prepare()
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            engine.stop()
+            throw error
+        }
+        cancelsEcho = cancellingEcho
     }
 
     func stop() {
@@ -83,6 +120,7 @@ final class AudioMonitor {
         isRunning = false
         // Stopping mid-sentence still sends what was said.
         let unfinished = detector.finish()
+        announcedSpeech = false
         if let unfinished, shouldCapture() { onUtterance?(unfinished) }
         spectrum = [Float](repeating: 0, count: Spectrum.bandCount)
         smoothedBands = spectrum
@@ -104,6 +142,12 @@ final class AudioMonitor {
             detector.discard()
         } else if let utterance = detector.ingest(samples: samples, power: power, sampleRate: sampleRate) {
             onUtterance?(utterance)
+        }
+        if !detector.isHearingSpeech {
+            announcedSpeech = false
+        } else if !announcedSpeech, detector.speechTime >= Self.speechStart {
+            announcedSpeech = true
+            onSpeechStart?()
         }
         history.append(power: power, at: time)
         let decibels = 10 * log10(max(power, 1e-10))
@@ -131,4 +175,10 @@ final class AudioMonitor {
             report(sum / Float(count), Spectrum.magnitudes(of: buffer), Array(buffer))
         }
     }
+}
+
+enum AudioMonitorError: Error, LocalizedError {
+    case noMicrophone
+
+    var errorDescription: String? { "No microphone is connected." }
 }
