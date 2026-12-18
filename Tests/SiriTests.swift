@@ -49,7 +49,7 @@ struct SiriSendTests {
         model.llmProvider = .siri
         await model.send("What is my favourite colour?")
         #expect(received == [
-            TranscriptTurn(speaker: .user, text: "My favourite colour is teal."),
+            TranscriptTurn(speaker: .user, text: "My favourite colour is teal.\n\n" + TranscriptTurn.authorNote(["Claude"])),
             TranscriptTurn(speaker: .assistant, text: "Noted, teal."),
         ])
         #expect(model.messages.map(\.author) == [nil, "Claude", nil, "Siri"])
