@@ -150,18 +150,22 @@ final class AppModel {
     /// `speak` to report, so a missing key does not greet the user with an error.
     func loadVoices() async {
         guard speechPlayer != nil else { return }
-        try? await fetchElevenLabsVoices()
+        for provider in VoiceProvider.allCases {
+            try? await fetchVoices(for: provider)
+        }
     }
 
-    private func fetchElevenLabsVoices() async throws {
-        guard catalog[.elevenLabs] == nil else { return }
-        let fetched = try await elevenLabs().voices()
-        guard !fetched.isEmpty, catalog[.elevenLabs] == nil else { return }
-        catalog[.elevenLabs] = fetched
-        if voiceProvider == .elevenLabs {
-            // Keep the selection if the real list has a voice of the same name.
-            voice = fetched.first { $0.name == voice.name } ?? fetched[0]
+    private func fetchVoices(for provider: VoiceProvider) async throws {
+        guard catalog[provider] == nil else { return }
+        let fetched = switch provider {
+        case .elevenLabs: try await elevenLabs().voices()
+        case .xAI: try await xAI().voices()
         }
+        guard !fetched.isEmpty, catalog[provider] == nil else { return }
+        // Keep the selection if the real list has a voice of the same name.
+        let selected = voiceProvider == provider ? fetched.first { $0.name == voice.name } ?? fetched[0] : nil
+        catalog[provider] = fetched
+        if let selected { voice = selected }
     }
 
     private func elevenLabs() throws -> ElevenLabsClient {
@@ -175,17 +179,28 @@ final class AppModel {
     /// Speaks `text` in the selected voice at the selected speed, replacing anything being spoken.
     func speak(_ text: String) {
         stopSpeaking()
-        // xAI's voices are not connected yet, so its replies are shown without sound.
-        guard let speechPlayer, voiceProvider == .elevenLabs, !text.isEmpty else { return }
+        guard let speechPlayer, !text.isEmpty else { return }
         speechCount += 1
         let number = speechCount
+        let provider = voiceProvider
         speechInProgress = true
         speechTask = Task {
             defer { if speechCount == number { speechInProgress = false } }
             do {
-                try await fetchElevenLabsVoices()
-                let (native, playback) = ElevenLabsClient.split(speed: speed)
-                let audio = try await elevenLabs().speech(text: text, voiceID: voice.id, speed: native)
+                // The starter voices are names only: the real list has the ids to ask for.
+                try await fetchVoices(for: provider)
+                let voiceID = voices(for: provider).contains(voice) ? voice.id : voices(for: provider)[0].id
+                let audio: Data, playback: Double
+                switch provider {
+                case .elevenLabs:
+                    let split = ElevenLabsClient.split(speed: speed)
+                    audio = try await elevenLabs().speech(text: text, voiceID: voiceID, speed: split.native)
+                    playback = split.playback
+                case .xAI:
+                    let split = XAIClient.split(speed: speed)
+                    audio = try await xAI().speech(text: text, voiceID: voiceID, speed: split.native)
+                    playback = split.playback
+                }
                 try Task.checkCancellation()
                 isSpeaking = true
                 defer { isSpeaking = false }

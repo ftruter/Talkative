@@ -94,6 +94,13 @@ func scribe(_ text: String) -> StubAPI.Response {
     (200, ["language_code": "eng", "language_probability": 1, "text": .string(text), "words": []])
 }
 
+/// What xAI returns for its voice list.
+func grokVoices(_ voices: [(id: String, name: String)]) -> StubAPI.Response {
+    (200, ["voices": .array(voices.map {
+        ["voice_id": .string($0.id), "name": .string($0.name), "language": "multilingual", "gender": "female"]
+    })])
+}
+
 /// What xAI returns for a transcription.
 func grokTranscript(_ text: String) -> StubAPI.Response {
     (200, ["text": .string(text), "language": "en", "duration": 1.5, "words": []])
