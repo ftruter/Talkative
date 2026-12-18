@@ -75,7 +75,8 @@ struct Message: Identifiable, Hashable, Sendable {
 
     let id = UUID()
     let role: Role
-    let text: String
+    /// Grows while an assistant's reply is arriving.
+    var text: String
     /// Which LLM wrote an assistant message.
     var author: String?
 }

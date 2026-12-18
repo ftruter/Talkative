@@ -61,6 +61,8 @@ A conversation can run without touching the screen: turn Listen on once, then sp
 
 Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
 
+Replies are streamed. The text appears as the LLM writes it, and each sentence is sent to the voice provider as soon as it is complete, so the first words are heard before the reply is finished. Whatever the LLM says before calling a tool is spoken too. ElevenLabs speech arrives as uncompressed 24 kHz audio (the highest rate every ElevenLabs plan includes) and is played while it is still arriving; xAI sends each sentence whole. On Apple Watch the audio cannot be played faster or slower, so speeds outside the range the provider produces itself are played at the nearest speed in that range.
+
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is not offered there, nor on devices that cannot run Apple Intelligence.
 
 ## Signing

@@ -24,14 +24,15 @@ enum ElevenLabsError: Error, Equatable, LocalizedError {
 struct ElevenLabsClient: Sendable {
     /// The low-latency model, which suits conversation and honours the speed setting.
     static let model = "eleven_flash_v2_5"
-    /// MP3, which every Apple platform plays.
-    static let outputFormat = "mp3_44100_128"
+    /// Uncompressed 16-bit mono samples, which can be played as they arrive without decoding.
+    /// 24 kHz is the highest rate every ElevenLabs plan includes.
+    static let outputFormat = "pcm_24000"
     static let baseURL = URL(string: "https://api.elevenlabs.io")!
     /// The speeds the model can produce itself. Anything outside is rejected.
     static let nativeSpeedRange = 0.7...1.2
 
     var apiKey: String
-    var transport: LLMTransport.Send = LLMTransport.urlSession
+    var transport: LLMTransport.Open = LLMTransport.urlSession
     /// Waits before each retry of an overloaded or rate-limited request.
     var retryDelays: [Duration] = [.seconds(1), .seconds(3)]
 
@@ -91,32 +92,36 @@ struct ElevenLabsClient: Sendable {
 
     // MARK: Speech
 
-    /// Audio of `text` in the given voice.
-    /// - Parameter speed: within `nativeSpeedRange`.
-    func speech(text: String, voiceID: String, speed: Double) async throws -> Data {
-        let request = makeSpeechRequest(text: text, voiceID: voiceID, speed: speed)
-        let (data, response) = try await LLMTransport.send(request, via: transport, retryDelays: retryDelays)
-        guard response.statusCode == 200 else { throw Self.error(status: response.statusCode, body: data) }
-        guard !data.isEmpty else { throw ElevenLabsError.invalidResponse }
-        return data
+    /// Audio of `text` in the given voice, in pieces as ElevenLabs produces them.
+    /// - Parameters:
+    ///   - previousText: what was said just before, so the voice carries on naturally from it.
+    ///   - speed: within `nativeSpeedRange`.
+    func speech(text: String, previousText: String? = nil, voiceID: String, speed: Double) async throws -> LLMTransport.Body {
+        let request = makeSpeechRequest(text: text, previousText: previousText, voiceID: voiceID, speed: speed)
+        let (body, response) = try await LLMTransport.open(request, via: transport, retryDelays: retryDelays)
+        guard response.statusCode == 200 else {
+            throw Self.error(status: response.statusCode, body: try await LLMTransport.collect(body))
+        }
+        return body
     }
 
-    func makeSpeechRequest(text: String, voiceID: String, speed: Double) -> URLRequest {
+    func makeSpeechRequest(text: String, previousText: String? = nil, voiceID: String, speed: Double) -> URLRequest {
         var components = URLComponents(
-            url: Self.baseURL.appending(path: "v1/text-to-speech").appending(path: voiceID),
+            url: Self.baseURL.appending(path: "v1/text-to-speech").appending(path: voiceID).appending(path: "stream"),
             resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "output_format", value: Self.outputFormat)]
-        let body: JSONValue = [
+        var body: [String: JSONValue] = [
             "text": .string(text),
             "model_id": .string(Self.model),
             "voice_settings": ["speed": .number(speed)],
         ]
+        if let previousText { body["previous_text"] = .string(previousText) }
         var request = URLRequest(url: components.url!)
         request.httpMethod = "POST"
         request.timeoutInterval = 60
         request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(body.jsonText.utf8)
+        request.httpBody = Data(JSONValue.object(body).jsonText.utf8)
         return request
     }
 

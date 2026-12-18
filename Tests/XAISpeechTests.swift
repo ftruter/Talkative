@@ -22,7 +22,7 @@ struct XAISpeechClientTests {
     func speech() async throws {
         let api = StubAPI([audio])
         let data = try await api.xAIClient.speech(text: "Hi", voiceID: "eve", speed: 1)
-        #expect(String(decoding: data, as: UTF8.self) == "\"mp3-bytes\"")
+        #expect(String(decoding: data, as: UTF8.self) == "\"audio-bytes\"")
     }
 
     @Test("A voices request is a plain GET with a bearer key")
@@ -111,6 +111,8 @@ struct XAISpeakingTests {
 
         #expect(player.played.count == 1)
         #expect(player.played.first?.rate == 1.0)
+        // xAI's audio is MP3, which the player decodes.
+        #expect(player.formats == [.mp3])
         #expect(api.requests.map(\.url?.path) == ["/v1/tts/voices", "/v1/tts"])
         // Eve was selected by its starter entry; the real voice of that name is used.
         #expect(api.bodies.last?["voice_id"] == "eve")
@@ -118,6 +120,17 @@ struct XAISpeakingTests {
         #expect(api.bodies.last?["speed"] == 1)
         #expect(model.messages.map(\.role) == [.user, .assistant])
         #expect(!model.isSpeaking)
+        #expect(model.canHear)
+    }
+
+    @Test("Each sentence of a reply is asked for on its own, in order")
+    func sentenceBySentence() async {
+        let api = speaking([grokVoices(Self.catalogue), audio, audio])
+        model.claudeClient = StubAPI([reply([text("Hello there. How are you?")])]).client
+        await model.send("Hi")
+        await model.speechTask?.value
+        #expect(api.bodies.dropFirst().map { $0["text"] } == ["Hello there.", "How are you?"])
+        #expect(player.played.count == 2)
         #expect(model.canHear)
     }
 

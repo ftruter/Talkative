@@ -116,31 +116,50 @@ final class SiriConversation: LLMConversation {
     }
 
     /// If the turn fails, the conversation is left as it was before.
-    func reply(to text: String) async throws -> String {
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
         let reply: String
         do {
-            reply = try await respond(to: text, in: try currentSession())
+            reply = try await respond(to: text, in: try currentSession(), onText: onText)
         } catch where Self.isContextOverflow(error) && !turns.isEmpty {
             // Apple's models have a small context window. Start again without the earlier turns
             // rather than fail; the user still sees them on screen.
             turns = []
             session = nil
-            reply = try await respond(to: text, in: try currentSession())
+            reply = try await respond(to: text, in: try currentSession(), onText: onText)
         }
         turns += [TranscriptTurn(speaker: .user, text: text), TranscriptTurn(speaker: .assistant, text: reply)]
         return reply
     }
 
-    private func respond(to text: String, in session: LanguageModelSession) async throws -> String {
+    private func respond(
+        to text: String, in session: LanguageModelSession, onText: (String) -> Void
+    ) async throws -> String {
         do {
             let callsBefore = queue.finished
-            let reply = try await session.respond(to: text).content.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Each snapshot is the reply so far; pass on what it adds. Once a tool has run the
+            // reply is held back until it is whole, in case it needs translating.
+            var heard = ""
+            var passedOn = 0
+            for try await snapshot in session.streamResponse(to: text) {
+                let content = snapshot.content
+                guard content.count > heard.count, content.hasPrefix(heard) else { continue }
+                heard = content
+                if queue.finished == callsBefore {
+                    onText(String(content.dropFirst(passedOn)))
+                    passedOn = content.count
+                }
+            }
+            let reply = heard.trimmingCharacters(in: .whitespacesAndNewlines)
             // Once a tool has run the model tends to answer in English whatever the user spoke,
             // and no wording of the prompt cures it. Without tools it keeps to the user's language.
-            guard queue.finished > callsBefore, let wanted = SiriLanguage.mismatch(request: text, reply: reply) else {
-                return reply
+            if queue.finished > callsBefore, passedOn == 0,
+               let wanted = SiriLanguage.mismatch(request: text, reply: reply),
+               let translated = await Self.translate(reply, into: wanted) {
+                onText(translated)
+                return translated
             }
-            return await Self.translate(reply, into: wanted) ?? reply
+            if heard.count > passedOn { onText(String(heard.dropFirst(passedOn))) }
+            return reply
         } catch {
             // The session may hold half a turn. Drop it; the next message builds a fresh one.
             self.session = nil

@@ -10,7 +10,9 @@ private final class HeldPlayer: SpeechPlaying {
     /// True once the audio has arrived and is being played.
     var isPlaying: Bool { finished != nil }
 
-    func play(_ audio: Data, rate: Double, meter: @escaping @MainActor ([Float]) -> Void) async throws {
+    func play(
+        _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
+    ) async throws {
         await withCheckedContinuation { finished = $0 }
     }
 
@@ -134,7 +136,8 @@ struct HandsFreeTests {
 
         feed(model.audio, Self.loud, seconds: 0.6)
         feed(model.audio, Self.quiet, seconds: 1)
-        await eventually { model.messages.count == 2 }
+        // The reply joins the conversation with its first words; wait for the rest.
+        await eventually { model.messages.count == 2 && !model.isResponding }
         #expect(model.messages.map(\.text) == ["Stop, tell me something else.", "Of course."])
         #expect(model.messages.map(\.role) == [.user, .assistant])
         model.stopSpeaking()
@@ -152,7 +155,7 @@ struct HandsFreeTests {
             feed(model.audio, Self.quiet, seconds: 0.5)
             feed(model.audio, Self.loud, seconds: 1)
             feed(model.audio, Self.quiet, seconds: 1)
-            await eventually { model.messages.count == turn * 2 }
+            await eventually { model.messages.count == turn * 2 && !model.isResponding }
             await model.speechTask?.value
             #expect(model.canHear)
         }

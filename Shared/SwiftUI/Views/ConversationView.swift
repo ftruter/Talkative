@@ -3,6 +3,7 @@ import SwiftUI
 /// The scrolling conversation, which follows the newest message.
 struct ConversationView: View {
     var messages: [Message]
+    /// True while a reply is awaited and none of it has arrived.
     var isResponding = false
 
     var body: some View {
@@ -33,6 +34,10 @@ struct ConversationView: View {
                 .clipped()
                 .onChange(of: messages.count) {
                     withAnimation { proxy.scrollTo(messages.last?.id, anchor: .bottom) }
+                }
+                .onChange(of: messages.last?.text) {
+                    // A reply grows as it arrives; keep its newest words in view.
+                    proxy.scrollTo(messages.last?.id, anchor: .bottom)
                 }
                 .onChange(of: isResponding) {
                     if isResponding { withAnimation { proxy.scrollTo(Self.progressID, anchor: .bottom) } }
