@@ -6,10 +6,28 @@ protocol SpeechPlaying: AnyObject {
     /// Plays speech while it is still arriving, and returns when all of it has been heard or it
     /// has been stopped.
     /// - Parameters:
-    ///   - audio: 16-bit mono samples at `ElevenLabsClient.sampleRate`, in pieces of any size.
+    ///   - audio: the speech, in pieces of any size.
     ///   - rate: playback speed, where 1 is as recorded.
-    func play(_ audio: LLMTransport.Body, rate: Double) async throws
+    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws
     func stop()
+}
+
+/// How a provider encodes speech.
+enum SpeechFormat: Sendable {
+    /// 16-bit little-endian mono samples at `SpeechFormat.sampleRate`, with no header. Can be
+    /// played as it arrives.
+    case pcm
+    /// A whole MP3 file, which is decoded once it has all arrived.
+    case mp3
+
+    static let sampleRate = 24000.0
+}
+
+/// One sentence of a reply, as audio.
+struct SpeechClip: Sendable {
+    var audio: LLMTransport.Body
+    var format: SpeechFormat
+    var rate: Double
 }
 
 /// Plays speech through the current audio output, starting as soon as the first samples arrive.
@@ -30,10 +48,10 @@ final class SpeechPlayer: SpeechPlaying {
     private var playing = 0
 
     private nonisolated static var format: AVAudioFormat {
-        AVAudioFormat(standardFormatWithSampleRate: ElevenLabsClient.sampleRate, channels: 1)!
+        AVAudioFormat(standardFormatWithSampleRate: SpeechFormat.sampleRate, channels: 1)!
     }
 
-    func play(_ audio: LLMTransport.Body, rate: Double) async throws {
+    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws {
         stop()
         // On the Mac these do nothing; elsewhere they route playback past the silent switch and
         // alongside the microphone.
@@ -45,9 +63,16 @@ final class SpeechPlayer: SpeechPlaying {
 
         try await withTaskCancellationHandler {
             var samples = SampleReader()
-            for try await chunk in audio {
+            switch format {
+            case .pcm:
+                for try await chunk in audio {
+                    guard current == playing else { return }
+                    Self.schedule(samples.read(chunk), on: node)
+                }
+            case .mp3:
+                let decoded = try MP3.samples(from: try await LLMTransport.collect(audio))
                 guard current == playing else { return }
-                Self.schedule(samples.read(chunk), on: node)
+                Self.schedule(samples.read(decoded), on: node)
             }
             guard current == playing else { return }
             // Buffers play in the order scheduled, so when a last, silent one has been played

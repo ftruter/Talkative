@@ -1,6 +1,6 @@
 import Foundation
 
-/// Why ElevenLabs did not produce speech. Descriptions are written for the conversation view.
+/// Why ElevenLabs did not produce speech or a transcription. Descriptions are written for the conversation view.
 enum ElevenLabsError: Error, Equatable, LocalizedError {
     case missingKey
     case api(status: Int, code: String?, message: String)
@@ -13,21 +13,20 @@ enum ElevenLabsError: Error, Equatable, LocalizedError {
         case .api(status: 401, _, _), .api(status: 403, _, _):
             "The ElevenLabs API key was rejected. Keys are short-lived: update .secrets.json and rebuild."
         case .api(_, _, let message):
-            "ElevenLabs could not speak: \(message)"
+            "ElevenLabs reported an error: \(message)"
         case .invalidResponse:
             "ElevenLabs sent a reply this app could not read."
         }
     }
 }
 
-/// Lists voices and turns text into speech with ElevenLabs, over plain HTTPS.
+/// Lists voices, turns text into speech and speech into text with ElevenLabs, over plain HTTPS.
 struct ElevenLabsClient: Sendable {
     /// The low-latency model, which suits conversation and honours the speed setting.
     static let model = "eleven_flash_v2_5"
     /// Uncompressed 16-bit mono samples, which can be played as they arrive without decoding.
     /// 24 kHz is the highest rate every ElevenLabs plan includes.
     static let outputFormat = "pcm_24000"
-    static let sampleRate = 24000.0
     static let baseURL = URL(string: "https://api.elevenlabs.io")!
     /// The speeds the model can produce itself. Anything outside is rejected.
     static let nativeSpeedRange = 0.7...1.2
@@ -123,6 +122,33 @@ struct ElevenLabsClient: Sendable {
         request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(JSONValue.object(body).jsonText.utf8)
+        return request
+    }
+
+    // MARK: Transcription
+
+    static let transcriptionModel = "scribe_v2"
+
+    /// What was said in a WAV recording, or an empty string if nothing was.
+    func transcribe(wav: Data, language: STTLanguage) async throws -> String {
+        let body = try await json(makeTranscriptionRequest(wav: wav, language: language))
+        guard let text = body["text"]?.stringValue else { throw ElevenLabsError.invalidResponse }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func makeTranscriptionRequest(wav: Data, language: STTLanguage) -> URLRequest {
+        var form = MultipartForm()
+        form.add("model_id", Self.transcriptionModel)
+        // ElevenLabs takes the language without a region.
+        form.add("language_code", language.languageCode)
+        // Only the words are wanted: no "(laughter)", no timings.
+        form.add("tag_audio_events", "false")
+        form.add("timestamps_granularity", "none")
+        form.add(file: "file", filename: "speech.wav", type: "audio/wav", data: wav)
+        var request = URLRequest(url: Self.baseURL.appending(path: "v1/speech-to-text"))
+        request.timeoutInterval = 60
+        request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
+        form.apply(to: &request)
         return request
     }
 

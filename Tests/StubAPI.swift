@@ -98,19 +98,41 @@ func voicePage(_ voices: [(id: String, name: String)], next: String? = nil) -> S
     ])
 }
 
+/// What ElevenLabs returns for a transcription.
+func scribe(_ text: String) -> StubAPI.Response {
+    (200, ["language_code": "eng", "language_probability": 1, "text": .string(text), "words": []])
+}
+
+/// What xAI returns for its voice list.
+func grokVoices(_ voices: [(id: String, name: String)]) -> StubAPI.Response {
+    (200, ["voices": .array(voices.map {
+        ["voice_id": .string($0.id), "name": .string($0.name), "language": "multilingual", "gender": "female"]
+    })])
+}
+
+/// What xAI returns for a transcription.
+func grokTranscript(_ text: String) -> StubAPI.Response {
+    (200, ["text": .string(text), "language": "en", "duration": 1.5, "words": []])
+}
+
+/// A second of speech-like sound, for the model to transcribe.
+let spoken = Utterance(samples: (0..<16_000).map { 0.3 * sin(Float($0) * 0.2) }, sampleRate: 16_000)
+
 /// Stands in for synthesized audio; the stub player never decodes it.
-let audio: StubAPI.Response = (200, "pcm-bytes")
+let audio: StubAPI.Response = (200, "audio-bytes")
 
 /// Records what it is asked to play instead of making sound.
 @MainActor
 final class StubPlayer: SpeechPlaying {
     private(set) var played: [(audio: Data, rate: Double)] = []
+    private(set) var formats: [SpeechFormat] = []
     private(set) var stops = 0
     var failure: (any Error)?
 
-    func play(_ audio: LLMTransport.Body, rate: Double) async throws {
+    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws {
         if let failure { throw failure }
         played.append((try await LLMTransport.collect(audio), rate))
+        formats.append(format)
     }
 
     func stop() { stops += 1 }

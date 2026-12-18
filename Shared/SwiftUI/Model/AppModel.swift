@@ -26,6 +26,8 @@ final class AppModel {
     private(set) var isResponding = false
     /// True until the first words of the reply arrive.
     var isAwaitingReply: Bool { isResponding && messages.last?.role != .assistant }
+    /// True while what the user said is being turned into text.
+    private(set) var isTranscribing = false
 
     let audio = AudioMonitor()
     /// The tools an LLM can call to inspect and change this model (see README, "MCP tools").
@@ -46,6 +48,10 @@ final class AppModel {
     }
 
     init() {
+        audio.shouldCapture = { [weak self] in self?.canHear ?? false }
+        audio.onUtterance = { [weak self] utterance in
+            Task { await self?.hear(utterance) }
+        }
         #if DEBUG
         // Launch with `-sampleConversation YES` to see the conversation populated.
         if UserDefaults.standard.bool(forKey: "sampleConversation") {
@@ -114,6 +120,45 @@ final class AppModel {
         }
     }
 
+    // MARK: Speech-to-text
+
+    /// False while the app is busy with the last thing said or is talking itself, so that it
+    /// does not transcribe its own voice.
+    var canHear: Bool {
+        !isResponding && !isTranscribing && !speechInProgress
+    }
+
+    /// Transcribes what the user said with the selected voice provider, in the selected language,
+    /// and sends it to the LLM.
+    func hear(_ utterance: Utterance) async {
+        guard canHear else { return }
+        isTranscribing = true
+        let text: String
+        do {
+            let provider = voiceProvider, language = language
+            guard let wav = WAV.encode(utterance) else { throw TranscriptionError.unreadableAudio }
+            switch provider {
+            case .elevenLabs: text = try await elevenLabs().transcribe(wav: wav, language: language)
+            case .xAI: text = try await xAI().transcribe(wav: wav, language: language)
+            }
+        } catch {
+            isTranscribing = false
+            messages.append(Message(role: .notice, text: error.localizedDescription))
+            return
+        }
+        isTranscribing = false
+        // Noise that held no words comes back empty, and `send` ignores it.
+        await send(text)
+    }
+
+    private func xAI() throws -> XAIClient {
+        if xAIClient == nil, let key = Secrets.load().xAI {
+            xAIClient = XAIClient(apiKey: key)
+        }
+        guard let xAIClient else { throw XAIError.missingKey }
+        return xAIClient
+    }
+
     // MARK: Voices and speech
 
     /// Client for ElevenLabs. Built from the bundled API key on first use; tests supply their own.
@@ -124,6 +169,10 @@ final class AppModel {
     @ObservationIgnored private(set) var speechTask: Task<Void, Never>?
     /// Takes the sentences of the reply being spoken, in order, as they become known.
     @ObservationIgnored private var sentenceFeed: AsyncStream<String>.Continuation?
+    /// True from asking for a reply's audio until it has finished playing.
+    @ObservationIgnored private var speechInProgress = false
+    /// Tells one spoken reply from the next, so a replaced one does not clear `speechInProgress`.
+    @ObservationIgnored private var speechCount = 0
 
     /// The voices the current voice provider offers.
     var voices: [Voice] { voices(for: voiceProvider) }
@@ -136,18 +185,22 @@ final class AppModel {
     /// `speak` to report, so a missing key does not greet the user with an error.
     func loadVoices() async {
         guard speechPlayer != nil else { return }
-        try? await fetchElevenLabsVoices()
+        for provider in VoiceProvider.allCases {
+            try? await fetchVoices(for: provider)
+        }
     }
 
-    private func fetchElevenLabsVoices() async throws {
-        guard catalog[.elevenLabs] == nil else { return }
-        let fetched = try await elevenLabs().voices()
-        guard !fetched.isEmpty, catalog[.elevenLabs] == nil else { return }
-        catalog[.elevenLabs] = fetched
-        if voiceProvider == .elevenLabs {
-            // Keep the selection if the real list has a voice of the same name.
-            voice = fetched.first { $0.name == voice.name } ?? fetched[0]
+    private func fetchVoices(for provider: VoiceProvider) async throws {
+        guard catalog[provider] == nil else { return }
+        let fetched = switch provider {
+        case .elevenLabs: try await elevenLabs().voices()
+        case .xAI: try await xAI().voices()
         }
+        guard !fetched.isEmpty, catalog[provider] == nil else { return }
+        // Keep the selection if the real list has a voice of the same name.
+        let selected = voiceProvider == provider ? fetched.first { $0.name == voice.name } ?? fetched[0] : nil
+        catalog[provider] = fetched
+        if let selected { voice = selected }
     }
 
     private func elevenLabs() throws -> ElevenLabsClient {
@@ -172,9 +225,15 @@ final class AppModel {
     private func beginSpeaking() {
         stopSpeaking()
         guard let speechPlayer else { return }
+        speechCount += 1
+        let number = speechCount
+        speechInProgress = true
         let (sentences, feed) = AsyncStream<String>.makeStream()
         sentenceFeed = feed
-        speechTask = Task { await speak(sentences, through: speechPlayer) }
+        speechTask = Task {
+            await speak(sentences, through: speechPlayer)
+            if speechCount == number { speechInProgress = false }
+        }
     }
 
     private func say(_ sentence: String) {
@@ -184,16 +243,16 @@ final class AppModel {
     /// Plays each sentence's audio in turn. The audio is fetched by a second task, so the next
     /// sentence is already arriving while this one is heard.
     private func speak(_ sentences: AsyncStream<String>, through player: any SpeechPlaying) async {
-        let (clips, queue) = AsyncStream<(audio: LLMTransport.Body, rate: Double)>.makeStream()
+        let (clips, queue) = AsyncStream<SpeechClip>.makeStream()
         let fetching = Task {
             defer { queue.finish() }
-            try await synthesize(sentences) { queue.yield(($0, $1)) }
+            try await synthesize(sentences) { queue.yield($0) }
         }
         await withTaskCancellationHandler {
             do {
                 for await clip in clips {
                     isSpeaking = true
-                    try await player.play(clip.audio, rate: clip.rate)
+                    try await player.play(clip.audio, format: clip.format, rate: clip.rate)
                 }
                 try await fetching.value
             } catch {
@@ -208,32 +267,40 @@ final class AppModel {
         }
     }
 
-    /// Asks ElevenLabs for each sentence's audio, one request at a time, handing each on as
-    /// soon as it starts to arrive. The voice and speed are read afresh for every sentence, so
-    /// a change made by a tool half-way through a reply is heard in the rest of it.
-    private func synthesize(
-        _ sentences: AsyncStream<String>, onClip: (_ audio: LLMTransport.Body, _ rate: Double) -> Void
-    ) async throws {
+    /// Asks the voice provider for each sentence's audio, one request at a time, handing each on
+    /// as soon as it starts to arrive. The provider, voice and speed are read afresh for every
+    /// sentence, so a change made by a tool half-way through a reply is heard in the rest of it.
+    private func synthesize(_ sentences: AsyncStream<String>, onClip: (SpeechClip) -> Void) async throws {
         var said = ""
         for await sentence in sentences {
-            // xAI's voices are not connected yet, so its replies are shown without sound.
-            guard voiceProvider == .elevenLabs else { continue }
-            try await fetchElevenLabsVoices()
-            let (native, playback) = ElevenLabsClient.split(speed: speed)
-            let audio = try await elevenLabs().speech(
-                text: sentence, previousText: said.isEmpty ? nil : String(said.suffix(300)),
-                voiceID: voice.id, speed: native)
-            said += (said.isEmpty ? "" : " ") + sentence
-
+            let provider = voiceProvider
+            // The starter voices are names only: the real list has the ids to ask for.
+            try await fetchVoices(for: provider)
+            let voiceID = voices(for: provider).contains(voice) ? voice.id : voices(for: provider)[0].id
             let (clip, feed) = LLMTransport.Body.makeStream()
-            onClip(clip, playback)
-            do {
-                for try await chunk in audio { feed.yield(chunk) }
+            switch provider {
+            case .elevenLabs:
+                let split = ElevenLabsClient.split(speed: speed)
+                let audio = try await elevenLabs().speech(
+                    text: sentence, previousText: said.isEmpty ? nil : String(said.suffix(300)),
+                    voiceID: voiceID, speed: split.native)
+                onClip(SpeechClip(audio: clip, format: .pcm, rate: split.playback))
+                do {
+                    for try await chunk in audio { feed.yield(chunk) }
+                    feed.finish()
+                } catch {
+                    feed.finish(throwing: error)
+                    throw error
+                }
+            case .xAI:
+                // xAI sends a sentence's audio whole.
+                let split = XAIClient.split(speed: speed)
+                let audio = try await xAI().speech(text: sentence, voiceID: voiceID, speed: split.native)
+                onClip(SpeechClip(audio: clip, format: .mp3, rate: split.playback))
+                feed.yield(audio)
                 feed.finish()
-            } catch {
-                feed.finish(throwing: error)
-                throw error
             }
+            said += (said.isEmpty ? "" : " ") + sentence
         }
     }
 
@@ -242,6 +309,7 @@ final class AppModel {
         sentenceFeed = nil
         speechTask?.cancel()
         speechTask = nil
+        speechInProgress = false
         speechPlayer?.stop()
     }
 
@@ -262,11 +330,7 @@ final class AppModel {
             guard let claudeClient else { throw ClaudeError.missingKey }
             session = ClaudeConversation(client: claudeClient, tools: mcp, transcript: transcript)
         case .xAI:
-            if xAIClient == nil, let key = Secrets.load().xAI {
-                xAIClient = XAIClient(apiKey: key)
-            }
-            guard let xAIClient else { throw XAIError.missingKey }
-            session = XAIConversation(client: xAIClient, tools: mcp, transcript: transcript)
+            session = XAIConversation(client: try xAI(), tools: mcp, transcript: transcript)
         case .siri:
             session = try (makeSiriConversation ?? Siri.conversation)(mcp, transcript)
         }
@@ -301,3 +365,11 @@ extension AppModel {
     }
 }
 #endif
+
+enum TranscriptionError: Error, LocalizedError {
+    case unreadableAudio
+
+    var errorDescription: String? {
+        "The recording of what you said could not be prepared for transcription."
+    }
+}

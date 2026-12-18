@@ -60,7 +60,7 @@ struct ContentView: View {
                 .padding([.horizontal, .top])
                 .padding(.bottom, 8)
             #endif
-            ConversationView(messages: model.messages, isResponding: model.isAwaitingReply)
+            ConversationView(messages: model.messages, isResponding: model.isAwaitingReply || model.isTranscribing)
             ComposeBar(model: model)
         }
     }

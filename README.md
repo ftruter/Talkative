@@ -4,6 +4,8 @@ A voice interface to LLMs
 by Truter Dojo Limited
 Copyright 2026
 
+This repository is listed on [truter.world](https://truter.world).
+
 ## Platforms
 
 This app runs on 
@@ -58,9 +60,11 @@ See (file)[./.secrets.json] with general shape:-
 
 This file is not in the repository. Create it yourself and add your own API keys in.
 
-Replies are spoken with the ElevenLabs voice selected in the controls, whose list is fetched from the account the key belongs to. xAI voices are not connected yet, so replies are silent while xAI is the voice provider.
+While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is fetching or speaking a reply, so it does not answer itself.
 
-Replies are streamed. The text appears as the LLM writes it, and each sentence is sent to ElevenLabs as soon as it is complete and played while its audio is still arriving, so the first words are heard before the reply is finished. Whatever the LLM says before calling a tool is spoken too. Speech arrives as uncompressed 24 kHz audio, the highest rate every ElevenLabs plan includes. On Apple Watch, speaker speeds outside the range ElevenLabs produces itself (0.7 to 1.2) are played at the nearest speed in that range.
+Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
+
+Replies are streamed. The text appears as the LLM writes it, and each sentence is sent to the voice provider as soon as it is complete, so the first words are heard before the reply is finished. Whatever the LLM says before calling a tool is spoken too. ElevenLabs speech arrives as uncompressed 24 kHz audio (the highest rate every ElevenLabs plan includes) and is played while it is still arriving; xAI sends each sentence whole. On Apple Watch the audio cannot be played faster or slower, so speeds outside the range the provider produces itself are played at the nearest speed in that range.
 
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is unavailable there.
 
