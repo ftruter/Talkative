@@ -14,8 +14,14 @@ final class AppModel {
     }
     /// Voices fetched from each provider. Until a provider's list arrives its starter list is shown.
     private var catalog: [VoiceProvider: [Voice]] = [:]
-    /// True while a reply is being spoken.
-    private(set) var isSpeaking = false
+    /// The reply being spoken, counted from when its audio is asked for.
+    private var speechID: UUID?
+    /// True while a reply is being spoken or its audio is on the way.
+    var isSpeaking: Bool { speechID != nil }
+    /// The audio being heard split into frequency bands, as `AudioMonitor.spectrum` is for the
+    /// microphone. Nil unless a reply is playing.
+    private(set) var speechSpectrum: [Float]?
+    @ObservationIgnored private var smoothedSpeechBands = [Float](repeating: 0, count: Spectrum.bandCount)
     var llmProvider: LLMProvider = .claude
     var voice: Voice = VoiceProvider.elevenLabs.voices[0]
     var language: STTLanguage = .preferred
@@ -128,26 +134,41 @@ final class AppModel {
         stopSpeaking()
         // xAI's voices are not connected yet, so its replies are shown without sound.
         guard let speechPlayer, voiceProvider == .elevenLabs, !text.isEmpty else { return }
+        let id = UUID()
+        speechID = id
         speechTask = Task {
+            // A reply that was stopped or replaced has already been cleared away.
+            defer { if speechID == id { endSpeech() } }
             do {
                 try await fetchElevenLabsVoices()
                 let (native, playback) = ElevenLabsClient.split(speed: speed)
                 let audio = try await elevenLabs().speech(text: text, voiceID: voice.id, speed: native)
                 try Task.checkCancellation()
-                isSpeaking = true
-                defer { isSpeaking = false }
-                try await speechPlayer.play(audio, rate: playback)
+                try await speechPlayer.play(audio, rate: playback) { [weak self] bands in
+                    guard let self, self.speechID == id else { return }
+                    self.speechSpectrum = Spectrum.levels(from: bands, smoothed: &self.smoothedSpeechBands)
+                }
             } catch is CancellationError {
             } catch {
+                // A request cut short by stopping fails in its own way; that is not worth a notice.
+                guard !Task.isCancelled else { return }
                 messages.append(Message(role: .notice, text: error.localizedDescription))
             }
         }
     }
 
+    /// Stops the reply being spoken, or about to be.
     func stopSpeaking() {
         speechTask?.cancel()
         speechTask = nil
         speechPlayer?.stop()
+        endSpeech()
+    }
+
+    private func endSpeech() {
+        speechID = nil
+        speechSpectrum = nil
+        smoothedSpeechBands = [Float](repeating: 0, count: Spectrum.bandCount)
     }
 
     /// The conversation with `provider`.

@@ -52,11 +52,11 @@ struct ContentView: View {
     private var session: some View {
         VStack(spacing: 0) {
             #if os(watchOS)
-            SoundBars(spectrum: model.audio.spectrum, level: model.audio.level, isActive: model.audio.isRunning)
+            LiveSound(model: model)
                 .frame(height: 26)
                 .padding(.horizontal, 4)
             #else
-            StatusPanel(audio: model.audio)
+            StatusPanel(model: model)
                 .padding([.horizontal, .top])
                 .padding(.bottom, 8)
             #endif

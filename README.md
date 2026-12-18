@@ -28,7 +28,9 @@ Information labels:
 - Speaker output, e.g. built-in, AirPods, HomePods, etc
 
 Animated graphs:
-- Mic input
+- Mic input, or the reply while one is being spoken
+
+Stop speaking button, shown beside the graph while a reply is being spoken
 
 Scrolling conversation
 
