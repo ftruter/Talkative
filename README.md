@@ -51,9 +51,11 @@ These tools are available only to the LLM providers inside the app. The app does
 
 The app needs a key for each service it talks to: ElevenLabs or xAI for speech, and Anthropic or xAI for replies. Enter them in the app, under **API keys** in the controls. Paste a key and choose Save; the row then reads "Saved". To replace a key, paste the new one over it. To remove one, choose the bin beside it.
 
-Keys are kept in the device's Keychain, so each device (and each of the six apps) needs its keys entered once. They are never shown again after saving, are not copied to other devices or backups, and are not part of the built app, so a build can be shared without sharing keys. Keys are short-lived: when a provider rejects one, the conversation says so and a new key can be entered without rebuilding.
+Keys are kept in your iCloud Keychain, so a key is entered once: saving one on any device makes it available to all six apps on every device signed in to the same Apple Account. Replacing or removing a key likewise reaches them all. A key that arrives from another device shows as "Saved" the next time the app comes to the front. Keys are never shown again after saving and are not part of the built app, so a build can be shared without sharing keys. Keys are short-lived: when a provider rejects one, the conversation says so and a new key can be entered without rebuilding.
 
-On a Mac build that is not signed with a development team, macOS asks for permission to read the saved keys again after each rebuild. Sign the build (see Signing) to avoid this.
+This needs iCloud Keychain turned on (Settings, your name, iCloud, Passwords & Keychain) on each device, and builds signed with the same development team (see Signing): the apps share the keys through a Keychain access group that belongs to the team. Keys saved by an earlier version, which kept them on the one device, are moved to iCloud Keychain the first time the app reads them.
+
+A Mac build that is not signed with a development team cannot use iCloud Keychain. It keeps its keys on that Mac only, and macOS asks for permission to read them again after each rebuild. Sign the build (see Signing) to avoid both.
 
 While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is waiting for the LLM, so one thing is answered at a time.
 

@@ -33,17 +33,42 @@ struct KeychainError: Error, Equatable, LocalizedError {
     }
 }
 
-/// Keeps keys in the device's Keychain, one generic password per provider.
+/// Keeps keys in the Keychain, one generic password per provider.
+///
+/// A key is stored as an iCloud Keychain item in the access group the six apps share (see
+/// `Targets/Talkative.entitlements`), so a key entered on one device reaches the user's others.
+/// A build without that entitlement (an unsigned Mac build) cannot use iCloud Keychain, and keeps
+/// its keys on the device instead.
 struct KeychainKeys: APIKeyStoring {
-    /// Separates this app's keys from other apps' on the Mac, where the login keychain is shared.
-    var service = (Bundle.main.bundleIdentifier ?? "talkative") + ".api-keys"
+    /// The same in all six apps, whose bundle identifiers differ only in the last part.
+    var service = Self.appFamily + ".api-keys"
+    /// Where a version that kept each app's keys apart stored them. Keys found here are moved.
+    var legacyService: String? = Bundle.main.bundleIdentifier.map { $0 + ".api-keys" }
+    /// Whether keys go to iCloud Keychain. Tests turn this off to keep out of the user's account.
+    var syncs = true
 
-    private func query(_ provider: APIKeyProvider) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: provider.rawValue]
+    private static var appFamily: String {
+        guard let id = Bundle.main.bundleIdentifier else { return "talkative" }
+        return id.split(separator: ".").dropLast().joined(separator: ".")
     }
 
-    func key(for provider: APIKeyProvider) -> String? {
-        var query = query(provider)
+    private func query(_ provider: APIKeyProvider, service: String, synced: Bool) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: provider.rawValue,
+         kSecAttrSynchronizable: synced]
+    }
+
+    /// Every place a key for `provider` may be, in the order they are read.
+    private func places(_ provider: APIKeyProvider) -> [[CFString: Any]] {
+        var places = syncs ? [query(provider, service: service, synced: true)] : []
+        places.append(query(provider, service: service, synced: false))
+        if let legacyService, legacyService != service {
+            places.append(query(provider, service: legacyService, synced: false))
+        }
+        return places
+    }
+
+    private func read(_ query: [CFString: Any]) -> String? {
+        var query = query
         query[kSecReturnData] = true
         query[kSecMatchLimit] = kSecMatchLimitOne
         var item: CFTypeRef?
@@ -52,23 +77,50 @@ struct KeychainKeys: APIKeyStoring {
         return String(data: data, encoding: .utf8)
     }
 
-    func setKey(_ key: String?, for provider: APIKeyProvider) throws {
-        guard let key else {
-            let status = SecItemDelete(query(provider) as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
-            return
-        }
+    private func write(_ key: String, to query: [CFString: Any]) -> OSStatus {
         let data = Data(key.utf8)
-        var status = SecItemUpdate(query(provider) as CFDictionary, [kSecValueData: data] as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = query(provider)
-            item[kSecValueData] = data
-            item[kSecAttrLabel] = "Talkative \(provider.name) API key"
-            // Readable while the device is unlocked, and never copied to another device or a backup.
-            item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            status = SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData: data] as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        var item = query
+        item[kSecValueData] = data
+        item[kSecAttrLabel] = "Talkative \(query[kSecAttrAccount] ?? "") API key"
+        // Readable while the device is unlocked. Only an item that is not tied to this device can
+        // travel through iCloud Keychain.
+        let synced = query[kSecAttrSynchronizable] as? Bool == true
+        item[kSecAttrAccessible] = synced ? kSecAttrAccessibleWhenUnlocked : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private func remove(_ places: some Sequence<[CFString: Any]>) throws {
+        for place in places {
+            let status = SecItemDelete(place as CFDictionary)
+            // A build that may not use iCloud Keychain has nothing there to remove.
+            guard [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains(status) else {
+                throw KeychainError(status: status)
+            }
         }
-        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
+    func key(for provider: APIKeyProvider) -> String? {
+        let places = places(provider)
+        guard let index = places.firstIndex(where: { read($0) != nil }), let key = read(places[index]) else { return nil }
+        // A key found anywhere but the first place was stored by an earlier version, or before
+        // this build could use iCloud Keychain. Move it, so that the other devices get it too.
+        if index > 0 { try? setKey(key, for: provider) }
+        return key
+    }
+
+    func setKey(_ key: String?, for provider: APIKeyProvider) throws {
+        let places = places(provider)
+        guard let key else { return try remove(places) }
+        for (index, place) in places.enumerated() {
+            let status = write(key, to: place)
+            // Without the entitlement iCloud Keychain refuses; the next place is on the device.
+            if status == errSecMissingEntitlement, place[kSecAttrSynchronizable] as? Bool == true { continue }
+            guard status == errSecSuccess else { throw KeychainError(status: status) }
+            // Leave no older copy behind to be read in place of this one.
+            return try remove(places.dropFirst(index + 1))
+        }
     }
 }
 

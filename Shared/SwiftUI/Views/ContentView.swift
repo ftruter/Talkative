@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var model: AppModel
     @State private var showingControls = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     init(model: AppModel = AppModel()) {
         _model = State(initialValue: model)
@@ -21,7 +22,14 @@ struct ContentView: View {
     }
 
     var body: some View {
-        layout.task { await model.loadVoices() }
+        layout
+            .task { await model.loadVoices() }
+            // A key entered on another device may have arrived while the app was in the background.
+            .onChange(of: scenePhase) {
+                guard scenePhase == .active else { return }
+                model.refreshKeys()
+                Task { await model.loadVoices() }
+            }
     }
 
     @ViewBuilder
