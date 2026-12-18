@@ -17,6 +17,8 @@ final class AppModel {
     /// True while a reply is being spoken.
     private(set) var isSpeaking = false
     var llmProvider: LLMProvider = .claude
+    /// The LLM providers offered in the controls and to the `select_provider` tool.
+    var llmProviders = LLMProvider.usable
     var voice: Voice = VoiceProvider.elevenLabs.voices[0]
     var language: STTLanguage = .preferred
     /// Speaker speed multiplier, within `speedRange`.

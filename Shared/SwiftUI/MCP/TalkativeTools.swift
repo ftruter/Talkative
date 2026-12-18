@@ -48,7 +48,7 @@ struct TalkativeTools {
                         "type": "string",
                         "description": .string(
                             "The new provider. Voice: \(names(VoiceProvider.allCases.map(\.name))). "
-                                + "LLM: \(names(LLMProvider.allCases.map(\.name)))."),
+                                + "LLM: \(names(LLMProvider.usable.map(\.name)))."),
                     ],
                 ],
                 "required": ["kind", "provider"],
@@ -121,7 +121,7 @@ struct TalkativeTools {
                 model.voiceProvider = provider
                 return ["voice_provider": .string(provider.name), "voice": .string(model.voice.name)]
             case "llm":
-                let provider = try match(wanted, in: LLMProvider.allCases, names: { [$0.name, $0.rawValue] })
+                let provider = try match(wanted, in: model.llmProviders, names: { [$0.name, $0.rawValue] })
                 model.llmProvider = provider
                 return ["llm_provider": .string(provider.name)]
             default:
