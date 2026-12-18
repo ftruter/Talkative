@@ -133,24 +133,30 @@ struct SiriToolTests {
         #expect(model.speed == 1.0)
     }
 
-    @Test("A session starts from the instructions, the tool definitions and the earlier turns")
+    @Test("A session starts from the instructions and the tool definitions")
     func transcript() throws {
         guard #available(macOS 26.0, *) else { return }
         let tools = try model.mcp.tools.map { try SiriTool($0) { _ in .null } }
-        let transcript = SiriConversation.transcript(tools: tools, turns: [
-            TranscriptTurn(speaker: .user, text: "I like teal."),
-            TranscriptTurn(speaker: .assistant, text: "Noted."),
-        ])
-        #expect(transcript.count == 3)
-        guard case .instructions(let instructions) = transcript[0],
-              case .prompt(let prompt) = transcript[1],
-              case .response(let response) = transcript[2] else {
+        let transcript = SiriConversation.transcript(tools: tools, turns: [])
+        #expect(transcript.count == 1)
+        guard case .instructions(let instructions) = transcript[0] else {
             Issue.record("unexpected transcript entries")
             return
         }
         #expect(instructions.toolDefinitions.map(\.name) == model.mcp.tools.map(\.name))
         #expect(instructions.segments == [.text(.init(id: instructions.segments[0].id, content: SiriConversation.system))])
-        #expect(prompt.segments.map(\.id).count == 1)
-        #expect(response.segments.count == 1)
+    }
+
+    @Test("Earlier turns are told in the instructions, not replayed as the model's own")
+    func earlierTurns() throws {
+        guard #available(macOS 26.0, *) else { return }
+        let turns = [
+            TranscriptTurn(speaker: .user, text: "I like teal."),
+            TranscriptTurn(speaker: .assistant, text: "Noted."),
+        ]
+        #expect(SiriConversation.instructions(after: turns)
+            == SiriConversation.system + "\n\nThe conversation so far:\nUser: I like teal.\nAssistant: Noted.")
+        // Only the instructions entry: no prompt or response for the model to imitate.
+        #expect(SiriConversation.transcript(tools: [], turns: turns).count == 1)
     }
 }

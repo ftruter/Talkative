@@ -55,6 +55,14 @@ struct ContentView: View {
             SoundBars(spectrum: model.audio.spectrum, level: model.audio.level, isActive: model.audio.isRunning)
                 .frame(height: 26)
                 .padding(.horizontal, 4)
+            // The watch has no status panel, so say here why listening did not start.
+            if let problem = model.audio.problem {
+                Text(problem)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 4)
+            }
             #else
             StatusPanel(audio: model.audio)
                 .padding([.horizontal, .top])

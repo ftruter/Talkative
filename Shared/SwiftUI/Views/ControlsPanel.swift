@@ -37,6 +37,10 @@ struct ControlsPanel: View {
         }
         #if os(macOS)
         .formStyle(.grouped)
+        #elseif os(visionOS)
+        // Beside the conversation there is no title bar above the form, and its first heading
+        // would touch the top edge of the window.
+        .contentMargins(.top, 24, for: .scrollContent)
         #endif
     }
 }
