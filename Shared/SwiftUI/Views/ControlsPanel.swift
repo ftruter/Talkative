@@ -34,10 +34,80 @@ struct ControlsPanel: View {
                 .menuWhereAvailable("STT language")
                 SpeedControl(speed: $model.speed)
             }
+            Section {
+                ForEach(APIKeyProvider.allCases) { APIKeyRow(model: model, provider: $0) }
+            } header: {
+                Text("API keys")
+            } footer: {
+                Text("Keys are kept in this device's Keychain.")
+            }
         }
         #if os(macOS)
         .formStyle(.grouped)
         #endif
+    }
+}
+
+/// Enters, replaces or removes one provider's API key. A stored key is never shown.
+struct APIKeyRow: View {
+    var model: AppModel
+    let provider: APIKeyProvider
+    @State private var draft = ""
+    @State private var failure: String?
+
+    private var isStored: Bool { model.providersWithKey.contains(provider) }
+    private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack {
+                #if os(watchOS)
+                // No room for a label beside the field, so the field's prompt names the provider.
+                SecureField(provider.name, text: $draft, prompt: Text("\(provider.name): \(status)"))
+                    .onSubmit(submit)
+                    .accessibilityLabel("\(provider.name) API key")
+                #else
+                Text(provider.name)
+                SecureField(provider.name, text: $draft, prompt: Text(status))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)
+                    .textContentType(.password)
+                    .onSubmit(submit)
+                    .accessibilityLabel("\(provider.name) API key")
+                #endif
+                if hasDraft {
+                    Button("Save") { store(draft) }
+                } else if isStored {
+                    Button("Remove \(provider.name) key", systemImage: "trash", role: .destructive) { store("") }
+                        .labelStyle(.iconOnly)
+                }
+            }
+            // Without this a form row on iOS treats a tap anywhere as a tap on its button.
+            .buttonStyle(.borderless)
+            if let failure {
+                Text(failure)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var status: String { isStored ? "Saved" : "Not set" }
+
+    private func submit() {
+        if hasDraft { store(draft) }
+    }
+
+    private func store(_ key: String) {
+        do {
+            try model.setKey(key, for: provider)
+            draft = ""
+            failure = nil
+            // A new ElevenLabs key may belong to an account with different voices.
+            if provider == .elevenLabs { Task { await model.loadVoices() } }
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 }
 

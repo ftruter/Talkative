@@ -94,7 +94,7 @@ struct ElevenLabsClientTests {
 
     @Test("Errors read as sentences for the conversation view")
     func descriptions() {
-        #expect(ElevenLabsError.missingKey.localizedDescription.contains(".secrets.json"))
+        #expect(ElevenLabsError.missingKey.localizedDescription.contains("API keys in the controls"))
         #expect(ElevenLabsError.api(status: 401, code: nil, message: "x").localizedDescription.contains("rejected"))
         #expect(ElevenLabsError.api(status: 400, code: nil, message: "Bad thing").localizedDescription
             == "ElevenLabs could not speak: Bad thing")

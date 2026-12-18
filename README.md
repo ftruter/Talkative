@@ -43,26 +43,15 @@ Scrolling conversation
 
 ## API keys
 
-These keys are short-lived and the application will need to be updated frequently to receive new hard-coded API keys
-See (file)[./.secrets.json] with general shape:-
+The app needs a key for each service it talks to: ElevenLabs for speech, and Anthropic or xAI for replies. Enter them in the app, under **API keys** in the controls. Paste a key and choose Save; the row then reads "Saved". To replace a key, paste the new one over it. To remove one, choose the bin beside it.
 
-```json
-{
-    "ApiKeys": {
-        "ElevenLabs": "sk_...",
-        "xAI": "xai-...",
-        "Anthropic": "sk-ant-..."
-    }
-}
-```
+Keys are kept in the device's Keychain, so each device (and each of the six apps) needs its keys entered once. They are never shown again after saving, are not copied to other devices or backups, and are not part of the built app, so a build can be shared without sharing keys. Keys are short-lived: when a provider rejects one, the conversation says so and a new key can be entered without rebuilding.
 
-This file is not in the repository. Create it yourself and add your own API keys in.
+On a Mac build that is not signed with a development team, macOS asks for permission to read the saved keys again after each rebuild. Sign the build (see Signing) to avoid this.
 
 Replies are spoken with the ElevenLabs voice selected in the controls, whose list is fetched from the account the key belongs to. xAI voices are not connected yet, so replies are silent while xAI is the voice provider.
 
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is unavailable there.
-
-Each build copies the file into the app as `Secrets.json`, so rebuild after changing a key. Without the file the app still builds, and says in the conversation that a key is missing. Anyone with a copy of a built app can read the keys out of it, so do not distribute builds.
 
 ## Signing
 
@@ -109,7 +98,6 @@ xcodebuild test -project talkative.xcodeproj -scheme Mac -destination "platform=
 ```
 Root/
 ├─.gitignore
-├─.secrets.json (not in repo)
 ├─.local.xcconfig (not in repo)
 ├─LICENSE
 ├─README.md

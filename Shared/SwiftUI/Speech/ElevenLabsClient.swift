@@ -9,9 +9,9 @@ enum ElevenLabsError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey:
-            "No ElevenLabs API key. Add one to .secrets.json and rebuild."
+            "No ElevenLabs API key. Enter one under API keys in the controls."
         case .api(status: 401, _, _), .api(status: 403, _, _):
-            "The ElevenLabs API key was rejected. Keys are short-lived: update .secrets.json and rebuild."
+            "The ElevenLabs API key was rejected. Keys are short-lived: enter a new one under API keys in the controls."
         case .api(_, _, let message):
             "ElevenLabs could not speak: \(message)"
         case .invalidResponse:
