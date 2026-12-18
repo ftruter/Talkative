@@ -3,6 +3,7 @@ import Testing
 @testable import Talkative
 
 @Suite("xAI client")
+@MainActor
 struct XAIClientTests {
     @Test("Requests go to the Responses endpoint with a bearer key")
     func headers() {
@@ -22,6 +23,7 @@ struct XAIClientTests {
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(request.httpBody))
 
         #expect(body["model"] == "grok-4.7")
+        #expect(body["stream"] == true)
         #expect(body["input"] == [["role": "system", "content": "Be brief."], ["role": "user", "content": "Hello"]])
         #expect(body["reasoning"] == ["effort": "low"])
         #expect(body["store"] == false)
@@ -37,18 +39,49 @@ struct XAIClientTests {
         #expect(tools.first?["function"] == nil)
     }
 
-    @Test("A successful response is returned whole")
+    @Test("A streamed response is returned whole, and its text is passed on as it arrives")
     func success() async throws {
-        let api = StubAPI([grok([grokText("Hi")])])
-        let response = try await api.xAIClient.send(system: "", input: [], tools: [])
+        let api = StubAPI([grok([grokReasoning, grokText("Hi there"), grokText("Bye")])])
+        var heard: [(text: String, startsBlock: Bool)] = []
+        let response = try await api.xAIClient.stream(system: "", input: [], tools: []) { heard.append(($0, $1)) }
         #expect(response["status"] == "completed")
-        #expect(response["output"] == [grokText("Hi")])
+        #expect(response["output"] == [grokReasoning, grokText("Hi there"), grokText("Bye")])
+        #expect(heard.map(\.text) == ["Hi t", "here", "B", "ye"])
+        #expect(heard.map(\.startsBlock) == [true, false, true, false])
+    }
+
+    private func client(sending events: [JSONValue]) -> XAIClient {
+        XAIClient(apiKey: "k", transport: { request in
+            (pieces(of: serverSentEvents(events), size: 64),
+             HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        })
+    }
+
+    @Test("If the closing event leaves out the output, the items that arrived one by one are used")
+    func outputFromItems() async throws {
+        var events = grokEvents(grok([grokReasoning, grokText("Hi")]).body)
+        events[events.count - 1] = ["type": "response.completed", "response": ["id": "resp_1", "status": "completed"]]
+        let response = try await client(sending: events).stream(system: "", input: [], tools: []) { _, _ in }
+        #expect(response["output"] == [grokReasoning, grokText("Hi")])
+        #expect(response["status"] == "completed")
+    }
+
+    @Test("A stream that reports failure, or stops before its closing event, is an error")
+    func brokenStreams() async {
+        let failed: [JSONValue] = [["type": "response.failed", "response": ["error": ["message": "Bad thing"]]]]
+        await #expect(throws: XAIError.api(status: 500, message: "Bad thing")) {
+            try await client(sending: failed).stream(system: "", input: [], tools: []) { _, _ in }
+        }
+        let cutShort = Array(grokEvents(grok([grokText("Hi")]).body).dropLast())
+        await #expect(throws: XAIError.invalidResponse) {
+            try await client(sending: cutShort).stream(system: "", input: [], tools: []) { _, _ in }
+        }
     }
 
     @Test("Busy responses are retried", arguments: [429, 500, 503])
     func retries(status: Int) async throws {
         let api = StubAPI([(status, ["error": "busy"]), grok([grokText("Hi")])])
-        _ = try await api.xAIClient.send(system: "", input: [], tools: [])
+        _ = try await api.xAIClient.stream(system: "", input: [], tools: []) { _, _ in }
         #expect(api.requests.count == 2)
     }
 
@@ -61,7 +94,7 @@ struct XAIClientTests {
     func errorShapes(body: JSONValue, message: String) async {
         let api = StubAPI([(400, body)])
         await #expect(throws: XAIError.api(status: 400, message: message)) {
-            try await api.xAIClient.send(system: "", input: [], tools: [])
+            try await api.xAIClient.stream(system: "", input: [], tools: []) { _, _ in }
         }
         #expect(api.requests.count == 1)
     }
@@ -70,7 +103,7 @@ struct XAIClientTests {
     func invalidResponse() async {
         let api = StubAPI([(200, ["id": "resp_1"])])
         await #expect(throws: XAIError.invalidResponse) {
-            try await api.xAIClient.send(system: "", input: [], tools: [])
+            try await api.xAIClient.stream(system: "", input: [], tools: []) { _, _ in }
         }
     }
 
@@ -142,11 +175,13 @@ struct XAIConversationTests {
         #expect(model.speed == 1.0)
     }
 
-    @Test("Text beside a tool call is a working note; it is spoken only if the final turn is silent")
-    func workingNotes() async throws {
+    @Test("What is said before a tool call is part of the reply, as it has already been heard")
+    func textBeforeToolCall() async throws {
         let call = grokCall("call_1", "list_voices", "{}")
         var api = StubAPI([grok([grokText("Checking."), call]), grok([grokText("You have eight voices.")])])
-        #expect(try await conversation(api).reply(to: "Voices?") == "You have eight voices.")
+        var heard = ""
+        #expect(try await conversation(api).reply(to: "Voices?") { heard += $0 } == "Checking. You have eight voices.")
+        #expect(heard == "Checking. You have eight voices.")
         api = StubAPI([grok([grokText("Checking."), call]), grok([])])
         #expect(try await conversation(api).reply(to: "Voices?") == "Checking.")
     }

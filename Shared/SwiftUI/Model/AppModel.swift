@@ -22,8 +22,10 @@ final class AppModel {
     /// Speaker speed multiplier, within `speedRange`.
     var speed = 1.0
     var messages: [Message] = []
-    /// True while waiting for the LLM's reply.
+    /// True from sending a message until the LLM's reply is complete.
     private(set) var isResponding = false
+    /// True until the first words of the reply arrive.
+    var isAwaitingReply: Bool { isResponding && messages.last?.role != .assistant }
 
     let audio = AudioMonitor()
     /// The tools an LLM can call to inspect and change this model (see README, "MCP tools").
@@ -61,7 +63,8 @@ final class AppModel {
     /// The provider currently holding the conversation, and its copy of it.
     @ObservationIgnored private var conversation: (provider: LLMProvider, session: any LLMConversation)?
 
-    /// Adds what the user said to the conversation, fetches the LLM's reply and speaks it.
+    /// Adds what the user said to the conversation, then shows and speaks the LLM's reply as it
+    /// arrives.
     func send(_ text: String) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isResponding else { return }
@@ -72,12 +75,42 @@ final class AppModel {
 
         // Remember who was asked: a tool call may switch provider before the reply arrives.
         let provider = llmProvider
+        // Joins the conversation when its first words arrive.
+        let reply = Message(role: .assistant, text: "", author: provider.name)
+        var arrived = ""
+        var sentences = SentenceSplitter()
+        beginSpeaking()
         do {
-            let reply = try await conversation(with: provider).reply(to: text)
-            messages.append(Message(role: .assistant, text: reply, author: provider.name))
-            speak(reply)
+            let whole = try await conversation(with: provider).reply(to: text) { piece in
+                arrived += piece
+                show(arrived, as: reply)
+                sentences.append(piece).forEach(say)
+            }
+            show(whole, as: reply)
+            // A provider that does not stream hands over everything here.
+            if whole.hasPrefix(arrived) {
+                sentences.append(String(whole.dropFirst(arrived.count))).forEach(say)
+            }
+            sentences.finish().map(say)
+            sentenceFeed?.finish()
         } catch {
+            // The turn did not happen as far as the provider is concerned, so take back what
+            // was shown of it.
+            stopSpeaking()
+            messages.removeAll { $0.id == reply.id }
             messages.append(Message(role: .notice, text: error.localizedDescription))
+        }
+    }
+
+    /// Sets the text of a reply, adding it to the conversation if it is not there yet.
+    private func show(_ text: String, as reply: Message) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let index = messages.lastIndex(where: { $0.id == reply.id }) {
+            messages[index].text = text
+        } else {
+            var reply = reply
+            reply.text = text
+            messages.append(reply)
         }
     }
 
@@ -87,8 +120,10 @@ final class AppModel {
     @ObservationIgnored var elevenLabsClient: ElevenLabsClient?
     /// Plays spoken replies. Nil means replies are shown but not spoken.
     @ObservationIgnored var speechPlayer: (any SpeechPlaying)?
-    /// The reply being fetched or spoken, if any.
+    /// The reply being spoken, if any. Ends when the last of it has been heard.
     @ObservationIgnored private(set) var speechTask: Task<Void, Never>?
+    /// Takes the sentences of the reply being spoken, in order, as they become known.
+    @ObservationIgnored private var sentenceFeed: AsyncStream<String>.Continuation?
 
     /// The voices the current voice provider offers.
     var voices: [Voice] { voices(for: voiceProvider) }
@@ -125,26 +160,86 @@ final class AppModel {
 
     /// Speaks `text` in the selected voice at the selected speed, replacing anything being spoken.
     func speak(_ text: String) {
+        beginSpeaking()
+        var sentences = SentenceSplitter()
+        sentences.append(text).forEach(say)
+        sentences.finish().map(say)
+        sentenceFeed?.finish()
+    }
+
+    /// Gets ready to speak a reply whose sentences will follow through `say`, replacing
+    /// anything being spoken.
+    private func beginSpeaking() {
         stopSpeaking()
-        // xAI's voices are not connected yet, so its replies are shown without sound.
-        guard let speechPlayer, voiceProvider == .elevenLabs, !text.isEmpty else { return }
-        speechTask = Task {
+        guard let speechPlayer else { return }
+        let (sentences, feed) = AsyncStream<String>.makeStream()
+        sentenceFeed = feed
+        speechTask = Task { await speak(sentences, through: speechPlayer) }
+    }
+
+    private func say(_ sentence: String) {
+        sentenceFeed?.yield(sentence)
+    }
+
+    /// Plays each sentence's audio in turn. The audio is fetched by a second task, so the next
+    /// sentence is already arriving while this one is heard.
+    private func speak(_ sentences: AsyncStream<String>, through player: any SpeechPlaying) async {
+        let (clips, queue) = AsyncStream<(audio: LLMTransport.Body, rate: Double)>.makeStream()
+        let fetching = Task {
+            defer { queue.finish() }
+            try await synthesize(sentences) { queue.yield(($0, $1)) }
+        }
+        await withTaskCancellationHandler {
             do {
-                try await fetchElevenLabsVoices()
-                let (native, playback) = ElevenLabsClient.split(speed: speed)
-                let audio = try await elevenLabs().speech(text: text, voiceID: voice.id, speed: native)
-                try Task.checkCancellation()
-                isSpeaking = true
-                defer { isSpeaking = false }
-                try await speechPlayer.play(audio, rate: playback)
-            } catch is CancellationError {
+                for await clip in clips {
+                    isSpeaking = true
+                    try await player.play(clip.audio, rate: clip.rate)
+                }
+                try await fetching.value
             } catch {
-                messages.append(Message(role: .notice, text: error.localizedDescription))
+                fetching.cancel()
+                if !Task.isCancelled {
+                    messages.append(Message(role: .notice, text: error.localizedDescription))
+                }
+            }
+            isSpeaking = false
+        } onCancel: {
+            fetching.cancel()
+        }
+    }
+
+    /// Asks ElevenLabs for each sentence's audio, one request at a time, handing each on as
+    /// soon as it starts to arrive. The voice and speed are read afresh for every sentence, so
+    /// a change made by a tool half-way through a reply is heard in the rest of it.
+    private func synthesize(
+        _ sentences: AsyncStream<String>, onClip: (_ audio: LLMTransport.Body, _ rate: Double) -> Void
+    ) async throws {
+        var said = ""
+        for await sentence in sentences {
+            // xAI's voices are not connected yet, so its replies are shown without sound.
+            guard voiceProvider == .elevenLabs else { continue }
+            try await fetchElevenLabsVoices()
+            let (native, playback) = ElevenLabsClient.split(speed: speed)
+            let audio = try await elevenLabs().speech(
+                text: sentence, previousText: said.isEmpty ? nil : String(said.suffix(300)),
+                voiceID: voice.id, speed: native)
+            said += (said.isEmpty ? "" : " ") + sentence
+
+            let (clip, feed) = LLMTransport.Body.makeStream()
+            onClip(clip, playback)
+            do {
+                for try await chunk in audio { feed.yield(chunk) }
+                feed.finish()
+            } catch {
+                feed.finish(throwing: error)
+                throw error
             }
         }
     }
 
     func stopSpeaking() {
+        sentenceFeed?.finish()
+        sentenceFeed = nil
         speechTask?.cancel()
         speechTask = nil
         speechPlayer?.stop()

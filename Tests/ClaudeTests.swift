@@ -3,6 +3,7 @@ import Testing
 @testable import Talkative
 
 @Suite("Claude client")
+@MainActor
 struct ClaudeClientTests {
     @Test("Requests carry the key, API version and fallback beta, and go to the Messages endpoint")
     func headers() {
@@ -24,6 +25,7 @@ struct ClaudeClientTests {
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(request.httpBody))
 
         #expect(body["model"] == "claude-opus-5-5")
+        #expect(body["stream"] == true)
         #expect(body["max_tokens"] == 16000)
         #expect(body["system"] == "Be brief.")
         #expect(body["output_config"] == ["effort": "low"])
@@ -43,18 +45,45 @@ struct ClaudeClientTests {
         #expect(tools.first?["inputSchema"] == nil)
     }
 
-    @Test("A successful response is returned whole")
+    @Test("A streamed response is put back together whole, and its text is passed on as it arrives")
     func success() async throws {
-        let api = StubAPI([reply([text("Hi")])])
-        let response = try await api.client.send(system: "", messages: [], tools: [])
-        #expect(response["stop_reason"] == "end_turn")
-        #expect(response["content"] == [text("Hi")])
+        let thinking: JSONValue = ["type": "thinking", "thinking": "Hmm.", "signature": "sig-abc"]
+        let call: JSONValue = ["type": "tool_use", "id": "toolu_1", "name": "set_voice_speed", "input": ["speed": 1.5]]
+        let content: [JSONValue] = [thinking, text("Hello there."), call, text("Bye")]
+        let api = StubAPI([reply(content, stop: "tool_use")])
+        var heard: [(text: String, startsBlock: Bool)] = []
+        let response = try await api.client.stream(system: "", messages: [], tools: []) { heard.append(($0, $1)) }
+        #expect(response["stop_reason"] == "tool_use")
+        #expect(response["content"] == .array(content))
+        #expect(response["id"] == "msg_1")
+        #expect(heard.map(\.text) == ["Hello ", "there.", "B", "ye"])
+        #expect(heard.map(\.startsBlock) == [true, false, true, false])
+    }
+
+    @Test("An error part-way through a stream is thrown")
+    func midStreamError() async {
+        var message = ClaudeStreamedMessage()
+        #expect(throws: ClaudeError.api(status: 529, type: "overloaded_error", message: "Overloaded")) {
+            try message.apply(["type": "error", "error": ["type": "overloaded_error", "message": "Overloaded"]])
+        }
+    }
+
+    @Test("A stream that stops before the message ends is an invalid response")
+    func cutShort() async {
+        let events = Array(claudeEvents(reply([text("Hi")]).body).dropLast())
+        let transport: LLMTransport.Open = { request in
+            (pieces(of: serverSentEvents(events), size: 64),
+             HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        await #expect(throws: ClaudeError.invalidResponse) {
+            try await ClaudeClient(apiKey: "k", transport: transport).stream(system: "", messages: [], tools: []) { _, _ in }
+        }
     }
 
     @Test("Overload and rate-limit responses are retried", arguments: [429, 500, 503, 529])
     func retries(status: Int) async throws {
         let api = StubAPI([failure(status, "overloaded_error", "busy"), reply([text("Hi")])])
-        let response = try await api.client.send(system: "", messages: [], tools: [])
+        let response = try await api.client.stream(system: "", messages: [], tools: []) { _, _ in }
         #expect(response["content"] == [text("Hi")])
         #expect(api.requests.count == 2)
     }
@@ -64,7 +93,7 @@ struct ClaudeClientTests {
         let busy = failure(529, "overloaded_error", "Overloaded")
         let api = StubAPI([busy, busy, busy, reply([text("too late")])])
         await #expect(throws: ClaudeError.api(status: 529, type: "overloaded_error", message: "Overloaded")) {
-            try await api.client.send(system: "", messages: [], tools: [])
+            try await api.client.stream(system: "", messages: [], tools: []) { _, _ in }
         }
         #expect(api.requests.count == 3)
     }
@@ -73,7 +102,7 @@ struct ClaudeClientTests {
     func clientErrors(status: Int) async {
         let api = StubAPI([failure(status, "invalid_request_error", "bad request"), reply([text("Hi")])])
         await #expect(throws: ClaudeError.api(status: status, type: "invalid_request_error", message: "bad request")) {
-            try await api.client.send(system: "", messages: [], tools: [])
+            try await api.client.stream(system: "", messages: [], tools: []) { _, _ in }
         }
         #expect(api.requests.count == 1)
     }
@@ -82,7 +111,7 @@ struct ClaudeClientTests {
     func invalidResponse() async {
         let api = StubAPI([(200, ["unexpected": true])])
         await #expect(throws: ClaudeError.invalidResponse) {
-            try await api.client.send(system: "", messages: [], tools: [])
+            try await api.client.stream(system: "", messages: [], tools: []) { _, _ in }
         }
     }
 
@@ -142,8 +171,11 @@ struct ClaudeConversationTests {
         ])
         let conversation = conversation(api)
 
-        // Text beside the tool call is a working note; only the final turn is spoken.
-        #expect(try await conversation.reply(to: "Speed up") == "I'm speaking faster now.")
+        // What is said before the tool call has been heard by the time the call arrives, so it
+        // is part of the reply.
+        var heard = ""
+        #expect(try await conversation.reply(to: "Speed up") { heard += $0 } == "One moment. I'm speaking faster now.")
+        #expect(heard == "One moment. I'm speaking faster now.")
         #expect(model.speed == 1.5)
 
         guard case .array(let sent)? = api.bodies.last?["messages"] else {
@@ -158,7 +190,7 @@ struct ClaudeConversationTests {
         ]]])
     }
 
-    @Test("If the final turn is silent, the text written before the tool call is used")
+    @Test("If the final turn is silent, the reply is what was said before the tool call")
     func silentFinalTurn() async throws {
         let api = StubAPI([
             reply([text("Setting that now."),
@@ -201,6 +233,19 @@ struct ClaudeConversationTests {
         #expect(result?["is_error"] == true)
         #expect(result?["content"]?.stringValue?.contains("between") == true)
         #expect(model.speed == 1.0)
+    }
+
+    @Test("After a fallback model takes over mid-reply, the first model's thinking and tool calls are not sent back")
+    func fallbackHandover() async throws {
+        let thinking: JSONValue = ["type": "thinking", "thinking": "", "signature": "sig-abc"]
+        let handover: JSONValue = ["type": "fallback", "from": ["model": "claude-opus-5-5"], "to": ["model": "claude-opus-4-8"]]
+        let api = StubAPI([reply([thinking, text("The first half"), handover, thinking, text("and the second.")])])
+        let conversation = conversation(api)
+        #expect(try await conversation.reply(to: "Hi") == "The first half and the second.")
+        #expect(conversation.history.last == [
+            "role": "assistant", "content": [text("The first half"), handover, thinking, text("and the second.")],
+        ])
+        #expect(ClaudeConversation.echoable([thinking, text("Hi")]) == [thinking, text("Hi")])
     }
 
     @Test("A refusal is an error and leaves the history as it was")
@@ -257,6 +302,33 @@ struct SendTests {
         #expect(model.messages.last?.text == "Hello.")
         #expect(model.messages.last?.author == "Claude")
         #expect(!model.isResponding)
+    }
+
+    @Test("A reply joins the conversation with its first words and grows as more arrive")
+    func growsAsItArrives() async {
+        let model = AppModel()
+        let stub = StreamingConversation(pieces: [" Hello", " there.", " How are", " you?\n"], watching: model)
+        model.makeSiriConversation = { _, _ in stub }
+        model.llmProvider = .siri
+        #expect(!model.isAwaitingReply)
+        await model.send("Hi")
+        #expect(stub.seen == [
+            Seen(texts: ["Hi"], awaiting: true),
+            Seen(texts: ["Hi", "Hello"], awaiting: false),
+            Seen(texts: ["Hi", "Hello there."], awaiting: false),
+            Seen(texts: ["Hi", "Hello there. How are"], awaiting: false),
+        ])
+        #expect(model.messages.map(\.text) == ["Hi", "Hello there. How are you?"])
+        #expect(model.messages.map(\.id).count == 2)
+    }
+
+    @Test("A reply that fails part-way is taken back and replaced by the notice")
+    func failsPartWay() async {
+        let model = AppModel()
+        model.makeSiriConversation = { _, _ in StreamingConversation(pieces: ["Hello"], failure: SiriError.declined) }
+        model.llmProvider = .siri
+        await model.send("Hi")
+        #expect(model.messages.map(\.role) == [.user, .notice])
     }
 
     @Test("Blank input is ignored")
@@ -317,3 +389,33 @@ struct SecretsTests {
 }
 
 private final class BundleMarker {}
+
+struct Seen: Equatable {
+    var texts: [String]
+    var awaiting: Bool
+}
+
+/// A conversation that hands its reply over in pieces, noting what the model shows before each.
+@MainActor
+final class StreamingConversation: LLMConversation {
+    let pieces: [String]
+    let failure: (any Error)?
+    weak var model: AppModel?
+    private(set) var seen: [Seen] = []
+
+    init(pieces: [String], failure: (any Error)? = nil, watching model: AppModel? = nil) {
+        self.pieces = pieces
+        self.failure = failure
+        self.model = model
+    }
+
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
+        for piece in pieces {
+            if let model { seen.append(Seen(texts: model.messages.map(\.text), awaiting: model.isAwaitingReply)) }
+            onText(piece)
+            await Task.yield()
+        }
+        if let failure { throw failure }
+        return pieces.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

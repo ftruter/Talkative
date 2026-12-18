@@ -79,24 +79,34 @@ final class SiriConversation: LLMConversation {
     }
 
     /// If the turn fails, the conversation is left as it was before.
-    func reply(to text: String) async throws -> String {
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
         let reply: String
         do {
-            reply = try await respond(to: text, in: try currentSession())
+            reply = try await respond(to: text, in: try currentSession(), onText: onText)
         } catch where Self.isContextOverflow(error) && !turns.isEmpty {
             // Apple's models have a small context window. Start again without the earlier turns
             // rather than fail; the user still sees them on screen.
             turns = []
             session = nil
-            reply = try await respond(to: text, in: try currentSession())
+            reply = try await respond(to: text, in: try currentSession(), onText: onText)
         }
         turns += [TranscriptTurn(speaker: .user, text: text), TranscriptTurn(speaker: .assistant, text: reply)]
         return reply
     }
 
-    private func respond(to text: String, in session: LanguageModelSession) async throws -> String {
+    private func respond(
+        to text: String, in session: LanguageModelSession, onText: (String) -> Void
+    ) async throws -> String {
         do {
-            return try await session.respond(to: text).content.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Each snapshot is the reply so far; pass on what it adds.
+            var heard = ""
+            for try await snapshot in session.streamResponse(to: text) {
+                let content = snapshot.content
+                guard content.count > heard.count, content.hasPrefix(heard) else { continue }
+                onText(String(content.dropFirst(heard.count)))
+                heard = content
+            }
+            return heard.trimmingCharacters(in: .whitespacesAndNewlines)
         } catch {
             // The session may hold half a turn. Drop it; the next message builds a fresh one.
             self.session = nil

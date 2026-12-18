@@ -1,39 +1,169 @@
 import Foundation
 
-/// How LLM clients reach the network. Tests substitute their own `Send`.
+/// How LLM clients reach the network. Tests substitute their own `Open`.
 enum LLMTransport {
-    typealias Send = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
+    /// A response body, in pieces as they arrive.
+    typealias Body = AsyncThrowingStream<Data, any Error>
+    /// Sends a request and returns once the response has started.
+    typealias Open = @Sendable (URLRequest) async throws -> (Body, HTTPURLResponse)
 
-    static let urlSession: Send = { request in
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return (data, http)
+    static let urlSession: Open = { request in
+        try await StreamingSession.shared.open(request)
     }
 
     /// Rate limited, server error, or overloaded.
     static let retryableStatuses: Set<Int> = [429, 500, 502, 503, 529]
 
-    /// Sends a request, waiting and retrying while the service reports it is busy.
-    static func send(
-        _ request: URLRequest, via transport: Send, retryDelays: [Duration]
-    ) async throws -> (Data, HTTPURLResponse) {
+    /// Sends a request, waiting and retrying while the service reports it is busy. The body is
+    /// still arriving when this returns.
+    static func open(
+        _ request: URLRequest, via transport: Open, retryDelays: [Duration]
+    ) async throws -> (Body, HTTPURLResponse) {
         var attempt = 0
         while true {
-            let (data, response) = try await transport(request)
+            let (body, response) = try await transport(request)
             guard retryableStatuses.contains(response.statusCode), attempt < retryDelays.count else {
-                return (data, response)
+                return (body, response)
             }
             try await Task.sleep(for: retryDelays[attempt])
             attempt += 1
         }
     }
+
+    /// Sends a request with the same retries and waits for the whole body.
+    static func send(
+        _ request: URLRequest, via transport: Open, retryDelays: [Duration]
+    ) async throws -> (Data, HTTPURLResponse) {
+        let (body, response) = try await open(request, via: transport, retryDelays: retryDelays)
+        return (try await collect(body), response)
+    }
+
+    static func collect(_ body: Body) async throws -> Data {
+        var data = Data()
+        for try await chunk in body { data.append(chunk) }
+        return data
+    }
+}
+
+/// Hands out response bodies piece by piece. `URLSession.bytes` would do, but it delivers single
+/// bytes; a delegate receives the pieces as the network delivers them.
+private final class StreamingSession: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    static let shared = StreamingSession()
+
+    private struct Call {
+        var head: CheckedContinuation<(LLMTransport.Body, HTTPURLResponse), any Error>?
+        var body: LLMTransport.Body.Continuation?
+    }
+
+    private let lock = NSLock()
+    private var calls: [Int: Call] = [:]
+    private var session: URLSession!
+
+    override init() {
+        super.init()
+        session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+    }
+
+    func open(_ request: URLRequest) async throws -> (LLMTransport.Body, HTTPURLResponse) {
+        let task = session.dataTask(with: request)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.withLock { calls[task.taskIdentifier] = Call(head: continuation) }
+                task.resume()
+            }
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        guard let http = response as? HTTPURLResponse else {
+            // Ends the task with an error, which `didCompleteWithError` reports.
+            completionHandler(.cancel)
+            return
+        }
+        let (body, feed) = LLMTransport.Body.makeStream()
+        // Whoever stops reading the body stops the download.
+        feed.onTermination = { _ in dataTask.cancel() }
+        let head = lock.withLock {
+            let head = calls[dataTask.taskIdentifier]?.head
+            calls[dataTask.taskIdentifier] = Call(body: feed)
+            return head
+        }
+        head?.resume(returning: (body, http))
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.withLock { calls[dataTask.taskIdentifier]?.body }?.yield(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        let call = lock.withLock { calls.removeValue(forKey: task.taskIdentifier) }
+        call?.head?.resume(throwing: error ?? URLError(.badServerResponse))
+        call?.body?.finish(throwing: error)
+    }
+}
+
+/// Reads a server-sent event stream, giving the JSON carried by each `data:` line.
+struct ServerSentEvents {
+    private var buffer = Data()
+
+    /// Adds a piece of the body and returns the events it completes.
+    mutating func append(_ chunk: Data) -> [JSONValue] {
+        buffer.append(chunk)
+        var events: [JSONValue] = []
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = String(decoding: buffer[..<newline], as: UTF8.self)
+            buffer = Data(buffer[(newline + 1)...])
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if let event = try? JSONDecoder().decode(JSONValue.self, from: Data(payload.utf8)) {
+                events.append(event)
+            }
+        }
+        return events
+    }
+}
+
+/// The text of a reply as it builds up from pieces that arrive in separate blocks or between
+/// tool calls, kept from running one block's last word into the next block's first.
+struct ReplyText {
+    private(set) var text = ""
+    private var atBlockStart = false
+
+    /// Adds a piece and returns what to show and speak for it.
+    mutating func append(_ piece: String, startsBlock: Bool) -> String {
+        if startsBlock { atBlockStart = true }
+        guard !piece.isEmpty else { return "" }
+        var piece = piece
+        if atBlockStart, let last = text.last, !last.isWhitespace, piece.first?.isWhitespace == false {
+            piece = " " + piece
+        }
+        atBlockStart = false
+        text += piece
+        return piece
+    }
+
+    var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 /// A conversation with one LLM provider that can call the app's tools.
 @MainActor
 protocol LLMConversation: AnyObject {
-    /// Sends what the user said and returns the reply to speak.
-    func reply(to text: String) async throws -> String
+    /// Sends what the user said and returns the whole reply.
+    /// - Parameter onText: given the reply in pieces as they arrive, so it can be shown and
+    ///   spoken before it is complete. A conversation that cannot stream never calls it.
+    func reply(to text: String, onText: (String) -> Void) async throws -> String
+}
+
+extension LLMConversation {
+    func reply(to text: String) async throws -> String {
+        try await reply(to: text) { _ in }
+    }
 }
 
 /// One side's contribution to the conversation so far, as plain text.

@@ -24,31 +24,29 @@ final class ClaudeConversation: LLMConversation {
     }
 
     /// Runs any tools Claude calls on the way. If the turn fails, the history is left as it was before.
-    func reply(to text: String) async throws -> String {
+    ///
+    /// Everything Claude writes is part of the reply, including what it says before calling a
+    /// tool: it has been shown and spoken by the time the tool call arrives.
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
         let checkpoint = history.count
         do {
             history.append(["role": "user", "content": .string(text)])
-            var spoken: [String] = []
+            var reply = ReplyText()
             for _ in 0..<Self.maxToolRounds {
-                let response = try await client.send(system: Self.system, messages: history, tools: tools.tools)
-                guard case .array(let content)? = response["content"] else { throw ClaudeError.invalidResponse }
+                let response = try await client.stream(system: Self.system, messages: history, tools: tools.tools) {
+                    let piece = reply.append($0, startsBlock: $1)
+                    if !piece.isEmpty { onText(piece) }
+                }
+                guard case .array(let received)? = response["content"] else { throw ClaudeError.invalidResponse }
                 let stopReason = response["stop_reason"]?.stringValue
 
                 if stopReason == "refusal" {
                     throw ClaudeError.refused(category: response["stop_details"]?["category"]?.stringValue)
                 }
+                let content = Self.echoable(received)
                 history.append(["role": "assistant", "content": .array(content)])
-                let text = content
-                    .compactMap { $0["type"] == "text" ? $0["text"]?.stringValue : nil }
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .filter { !$0.isEmpty }
 
-                guard stopReason == "tool_use" else {
-                    // Text written alongside tool calls is Claude's working note, not the answer:
-                    // speak it only if the final turn says nothing.
-                    return (text.isEmpty ? spoken : text).joined(separator: " ")
-                }
-                spoken += text
+                guard stopReason == "tool_use" else { return reply.trimmed }
                 // Every tool call in the turn is answered in one user message.
                 let results = content.filter { $0["type"] == "tool_use" }.map(runTool)
                 history.append(["role": "user", "content": .array(results)])
@@ -58,6 +56,17 @@ final class ClaudeConversation: LLMConversation {
             history.removeSubrange(checkpoint...)
             throw error
         }
+    }
+
+    /// The blocks of an assistant turn that may be sent back. When a fallback model took over
+    /// part-way through a streamed reply, a `fallback` block marks the hand-over, and the API
+    /// does not accept the first model's thinking or tool calls from before it.
+    static func echoable(_ content: [JSONValue]) -> [JSONValue] {
+        guard let handover = content.lastIndex(where: { $0["type"] == "fallback" }) else { return content }
+        let dropped: Set<String> = ["thinking", "redacted_thinking", "tool_use"]
+        return content.enumerated()
+            .filter { index, block in index > handover || !dropped.contains(block["type"]?.stringValue ?? "") }
+            .map(\.element)
     }
 
     private func runTool(_ call: JSONValue) -> JSONValue {

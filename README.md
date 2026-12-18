@@ -60,6 +60,8 @@ This file is not in the repository. Create it yourself and add your own API keys
 
 Replies are spoken with the ElevenLabs voice selected in the controls, whose list is fetched from the account the key belongs to. xAI voices are not connected yet, so replies are silent while xAI is the voice provider.
 
+Replies are streamed. The text appears as the LLM writes it, and each sentence is sent to ElevenLabs as soon as it is complete and played while its audio is still arriving, so the first words are heard before the reply is finished. Whatever the LLM says before calling a tool is spoken too. Speech arrives as uncompressed 24 kHz audio, the highest rate every ElevenLabs plan includes. On Apple Watch, speaker speeds outside the range ElevenLabs produces itself (0.7 to 1.2) are played at the nearest speed in that range.
+
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is unavailable there.
 
 Each build copies the file into the app as `Secrets.json`, so rebuild after changing a key. Without the file the app still builds, and says in the conversation that a key is missing. Anyone with a copy of a built app can read the keys out of it, so do not distribute builds.

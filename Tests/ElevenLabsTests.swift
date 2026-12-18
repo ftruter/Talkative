@@ -8,19 +8,22 @@ struct ElevenLabsClientTests {
     func speechRequest() throws {
         let request = ElevenLabsClient(apiKey: "test-key").makeSpeechRequest(text: "Hello.", voiceID: "voice123", speed: 1.1)
         #expect(request.url?.absoluteString
-            == "https://api.elevenlabs.io/v1/text-to-speech/voice123?output_format=mp3_44100_128")
+            == "https://api.elevenlabs.io/v1/text-to-speech/voice123/stream?output_format=pcm_24000")
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "xi-api-key") == "test-key")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         let body = try JSONDecoder().decode(JSONValue.self, from: try #require(request.httpBody))
         #expect(body == ["text": "Hello.", "model_id": "eleven_flash_v2_5", "voice_settings": ["speed": 1.1]])
+
+        let later = ElevenLabsClient(apiKey: "k").makeSpeechRequest(text: "Bye.", previousText: "Hello.", voiceID: "v", speed: 1)
+        #expect(try JSONDecoder().decode(JSONValue.self, from: try #require(later.httpBody))["previous_text"] == "Hello.")
     }
 
     @Test("Speech comes back as the audio bytes")
     func speech() async throws {
         let api = StubAPI([audio])
-        let data = try await api.elevenLabsClient.speech(text: "Hi", voiceID: "v", speed: 1)
-        #expect(String(decoding: data, as: UTF8.self) == "\"mp3-bytes\"")
+        let data = try await LLMTransport.collect(api.elevenLabsClient.speech(text: "Hi", voiceID: "v", speed: 1))
+        #expect(String(decoding: data, as: UTF8.self) == "\"pcm-bytes\"")
     }
 
     @Test("A voices request asks for full pages and carries the page token")
@@ -127,10 +130,60 @@ struct SpeakingTests {
         #expect(player.played.first?.rate == 1.0)
         let request = try #require(api.requests.last)
         // Rachel was selected by its starter entry; the real voice of that name is used.
-        #expect(request.url?.path == "/v1/text-to-speech/id-rachel")
+        #expect(request.url?.path == "/v1/text-to-speech/id-rachel/stream")
         #expect(api.bodies.last?["text"] == "Hello there.")
         #expect(model.messages.map(\.role) == [.user, .assistant])
         #expect(!model.isSpeaking)
+    }
+
+    @Test("Each sentence is fetched and played on its own, in order, and told what came before it")
+    func sentenceBySentence() async throws {
+        let api = speaking([voicePage(Self.catalogue), audio, audio, audio])
+        model.claudeClient = StubAPI([reply([text("Hello there. How are you today? Good")])]).client
+        await model.send("Hi")
+        await model.speechTask?.value
+
+        let spoken = api.bodies.dropFirst()
+        #expect(spoken.map { $0["text"] } == ["Hello there.", "How are you today?", "Good"])
+        #expect(spoken.map { $0["previous_text"] } == [nil, "Hello there.", "Hello there. How are you today?"])
+        #expect(player.played.count == 3)
+        #expect(model.messages.last?.text == "Hello there. How are you today? Good")
+        #expect(!model.isSpeaking)
+    }
+
+    @Test("The first sentence is fetched before the rest of the reply has arrived")
+    func speaksBeforeReplyEnds() async {
+        let api = speaking([voicePage(Self.catalogue), audio, audio])
+        var requestsMidReply = 0
+        let stub = StreamingConversation(pieces: ["First one. Sec", "ond one."])
+        model.makeSiriConversation = { [player] _, _ in
+            Gate(stub) { requestsMidReply = api.requests.count; _ = player }
+        }
+        model.llmProvider = .siri
+        await model.send("Hi")
+        await model.speechTask?.value
+        // The voices and the first sentence's audio, asked for while the second was unfinished.
+        #expect(requestsMidReply == 2)
+        #expect(api.bodies.dropFirst().map { $0["text"] } == ["First one.", "Second one."])
+    }
+
+    @Test("A voice or speed changed part-way through a reply is used for the sentences that follow")
+    func settingsChangeMidReply() async {
+        let api = speaking([voicePage(Self.catalogue), audio, audio])
+        let stub = StreamingConversation(pieces: ["Switching now. ", "How is this?"])
+        model.makeSiriConversation = { [model] _, _ in
+            Gate(stub) {
+                model.voice = Voice(id: "id-bella", name: "Bella")
+                model.speed = 2.0
+            }
+        }
+        model.llmProvider = .siri
+        await model.send("Change voice")
+        await model.speechTask?.value
+        #expect(api.requests.dropFirst().map { $0.url?.path } == [
+            "/v1/text-to-speech/id-rachel/stream", "/v1/text-to-speech/id-bella/stream",
+        ])
+        #expect(player.played.map(\.rate) == [1.0, 2.0 / 1.2])
     }
 
     @Test("Speeds beyond the model's range are made up by the player")
@@ -223,5 +276,107 @@ struct SpeakingTests {
         #expect(model.voices == VoiceProvider.xAI.voices)
         model.voiceProvider = .elevenLabs
         #expect(model.voice.id == "id-bella")
+    }
+}
+
+/// Passes a reply through piece by piece, pausing after the first piece until the speech it
+/// set off has been asked for, then running `between`.
+@MainActor
+private final class Gate: LLMConversation {
+    let inner: StreamingConversation
+    let between: () -> Void
+
+    init(_ inner: StreamingConversation, between: @escaping () -> Void) {
+        self.inner = inner
+        self.between = between
+    }
+
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
+        onText(inner.pieces[0])
+        // Let the speech tasks run as far as they can.
+        for _ in 0..<50 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(50))
+        between()
+        inner.pieces.dropFirst().forEach(onText)
+        return inner.pieces.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+@Suite("Splitting replies into sentences")
+struct SentenceSplitterTests {
+    private func sentences(_ pieces: [String]) -> [String] {
+        var splitter = SentenceSplitter()
+        return pieces.flatMap { splitter.append($0) } + [splitter.finish()].compactMap { $0 }
+    }
+
+    @Test("A sentence is given out once the space after its final mark has arrived")
+    func incremental() {
+        var splitter = SentenceSplitter()
+        #expect(splitter.append("Hello the") == [])
+        #expect(splitter.append("re.") == [])
+        #expect(splitter.append(" How are you? I") == ["Hello there.", "How are you?"])
+        #expect(splitter.append("'m fine") == [])
+        #expect(splitter.finish() == "I'm fine")
+        #expect(splitter.finish() == nil)
+    }
+
+    @Test("Numbers, titles and initials do not end a sentence", arguments: [
+        "It is 3.5 metres long.", "Ask Dr. Smith about it.", "J. K. Rowling wrote it.", "Use e.g. the first one.",
+    ])
+    func notBoundaries(text: String) {
+        #expect(sentences([text]) == [text])
+        // The same when it arrives a character at a time.
+        #expect(sentences(text.map(String.init)) == [text])
+    }
+
+    @Test("Closing quotes stay with their sentence, and lines and wide full stops end one")
+    func otherBoundaries() {
+        #expect(sentences(["He said \"stop!\" Then he left."]) == ["He said \"stop!\"", "Then he left."])
+        #expect(sentences(["Really?! Yes... well.\nNext line"]) == ["Really?!", "Yes...", "well.", "Next line"])
+        #expect(sentences(["こんにちは。元気ですか？はい"]) == ["こんにちは。", "元気ですか？", "はい"])
+    }
+
+    @Test("Pieces with nothing to say are dropped")
+    func nothingToSay() {
+        #expect(sentences(["  \n\n ", "... ", "— "]) == [])
+    }
+}
+
+@Suite("Reading streams")
+struct StreamReadingTests {
+    @Test("Events are found however the stream is cut up, and other lines are skipped")
+    func serverSentEvents() {
+        let text = "event: a\ndata: {\"n\":1}\n\n: comment\r\ndata:{\"s\":\"é\"}\r\n\ndata: [DONE]\n\ndata: {\"n\":2}\n"
+        for size in [1, 3, 1000] {
+            var reader = ServerSentEvents()
+            var events: [JSONValue] = []
+            var rest = Data(text.utf8)[...]
+            while !rest.isEmpty {
+                events += reader.append(Data(rest.prefix(size)))
+                rest = rest.dropFirst(size)
+            }
+            #expect(events == [["n": 1], ["s": "é"], ["n": 2]])
+        }
+    }
+
+    @Test("Samples are read across pieces that end half-way through one")
+    func samples() {
+        var reader = SampleReader()
+        #expect(reader.read(Data([0x01, 0x00, 0xFF])) == [1])
+        #expect(reader.read(Data([0xFF])) == [-1])
+        #expect(reader.read(Data()) == [])
+        #expect(reader.read(Data([0x00, 0x80, 0xFF, 0x7F])) == [.min, .max])
+    }
+
+    @Test("Text from separate blocks is kept from running together")
+    func replyText() {
+        var reply = ReplyText()
+        #expect(reply.append("One", startsBlock: true) == "One")
+        #expect(reply.append(" moment.", startsBlock: false) == " moment.")
+        #expect(reply.append("", startsBlock: true) == "")
+        #expect(reply.append("Done", startsBlock: false) == " Done")
+        #expect(reply.append(".", startsBlock: false) == ".")
+        #expect(reply.append("\nBye. ", startsBlock: true) == "\nBye. ")
+        #expect(reply.trimmed == "One moment. Done.\nBye.")
     }
 }

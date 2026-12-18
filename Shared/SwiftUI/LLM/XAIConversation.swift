@@ -24,27 +24,27 @@ final class XAIConversation: LLMConversation {
     }
 
     /// If the turn fails, the history is left as it was before.
-    func reply(to text: String) async throws -> String {
+    ///
+    /// Everything the model writes is part of the reply, including what it says before calling
+    /// a tool: it has been shown and spoken by the time the tool call arrives.
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
         let checkpoint = history.count
         do {
             history.append(["role": "user", "content": .string(text)])
-            var spoken: [String] = []
+            var reply = ReplyText()
             for _ in 0..<Self.maxToolRounds {
-                let response = try await client.send(system: Self.system, input: history, tools: tools.tools)
+                let response = try await client.stream(system: Self.system, input: history, tools: tools.tools) {
+                    let piece = reply.append($0, startsBlock: $1)
+                    if !piece.isEmpty { onText(piece) }
+                }
                 guard let output = response["output"]?.arrayValue else { throw XAIError.invalidResponse }
                 history += output
 
-                let text = Self.spokenText(in: output)
                 let calls = output.filter { $0["type"] == "function_call" }
-
                 guard !calls.isEmpty else {
-                    // Text written alongside tool calls is a working note, not the answer: speak
-                    // it only if the final turn says nothing.
-                    let reply = (text.isEmpty ? spoken : text).joined(separator: " ")
-                    if reply.isEmpty, response["status"] == "incomplete" { throw XAIError.incomplete }
-                    return reply
+                    if reply.trimmed.isEmpty, response["status"] == "incomplete" { throw XAIError.incomplete }
+                    return reply.trimmed
                 }
-                spoken += text
                 history += calls.map(runTool)
             }
             throw XAIError.tooManyToolRounds
@@ -52,18 +52,6 @@ final class XAIConversation: LLMConversation {
             history.removeSubrange(checkpoint...)
             throw error
         }
-    }
-
-    /// The text of every message item, skipping reasoning and tool calls.
-    private static func spokenText(in output: [JSONValue]) -> [String] {
-        var parts: [String] = []
-        for item in output where item["type"] == "message" {
-            for block in item["content"]?.arrayValue ?? [] where block["type"] == "output_text" {
-                let text = (block["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { parts.append(text) }
-            }
-        }
-        return parts
     }
 
     private func runTool(_ call: JSONValue) -> JSONValue {

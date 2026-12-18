@@ -11,7 +11,7 @@ private final class StubConversation: LLMConversation {
 
     init(_ replies: [Result<String, SiriError>]) { self.replies = replies }
 
-    func reply(to text: String) async throws -> String {
+    func reply(to text: String, onText: (String) -> Void) async throws -> String {
         heard.append(text)
         return try replies.removeFirst().get()
     }
