@@ -46,8 +46,14 @@ struct TranscriptTurn: Sendable, Equatable {
     /// The visible conversation as strictly alternating turns that end with the assistant, for
     /// handing to a provider that was not part of it. Notices are skipped, neighbouring messages
     /// from the same side are joined, and unanswered user messages at the end are dropped.
+    ///
+    /// Each user turn ends with a note naming who answered it (see `authorNote`). The note sits
+    /// on the user's side because a model imitates the shape of earlier assistant turns: a name
+    /// written there would turn up in its own spoken replies.
     static func turns(from messages: [Message]) -> [TranscriptTurn] {
         var turns: [TranscriptTurn] = []
+        /// Who wrote each assistant turn, in step with `turns`.
+        var authors: [[String]] = []
         for message in messages {
             let speaker: Speaker
             switch message.role {
@@ -59,17 +65,35 @@ struct TranscriptTurn: Sendable, Equatable {
                 turns[turns.count - 1].text += "\n" + message.text
             } else {
                 turns.append(TranscriptTurn(speaker: speaker, text: message.text))
+                authors.append([])
+            }
+            if let author = message.author, !authors[authors.count - 1].contains(author) {
+                authors[authors.count - 1].append(author)
             }
         }
         while turns.last?.speaker == .user { turns.removeLast() }
-        while turns.first?.speaker == .assistant { turns.removeFirst() }
+        while turns.first?.speaker == .assistant {
+            turns.removeFirst()
+            authors.removeFirst()
+        }
+        // What is left is user, assistant, user, assistant…
+        for index in stride(from: 0, to: turns.count - 1, by: 2) where !authors[index + 1].isEmpty {
+            turns[index].text += "\n\n" + authorNote(authors[index + 1])
+        }
         return turns
+    }
+
+    /// The note that tells a model which assistant answered the user turn it ends. The system
+    /// prompts explain it, so keep its wording in step with them.
+    static func authorNote(_ authors: [String]) -> String {
+        "[App note, not said by the user: \(authors.formatted(.list(type: .and))) answered this.]"
     }
 }
 
 /// Instructions shared by every LLM provider.
 enum VoicePrompt {
-    static func system(assistant: String) -> String {
+    /// - Parameter label: the name the app shows on this assistant's replies, where it differs.
+    static func system(assistant: String, label: String? = nil) -> String {
         """
         You are \(assistant), the voice in Talkative, an app for trying out speech-to-text and \
         text-to-speech. The user speaks to you and hears your reply read aloud by a synthetic \
@@ -84,7 +108,11 @@ enum VoicePrompt {
         and LLM providers, the voice, and the speaking speed. Use them when the user asks about \
         audio quality or asks for a change, then say briefly what you found or did. The user can \
         switch between LLM providers, so earlier replies in this conversation may have come \
-        from a different assistant. Its tool calls are not shown to you: take it at its word \
+        from a different assistant. Where that is possible, each earlier user message ends with \
+        a bracketed app note naming the assistant that answered it; \(label ?? assistant) means \
+        you, and a reply to a message with no note is yours. Never claim another assistant's \
+        reply as your own. The notes are only for you: never read one out or write one \
+        yourself. Another assistant's tool calls are not shown to you: take it at its word \
         about what it checked or changed, and do not repeat that work.
         """
     }
