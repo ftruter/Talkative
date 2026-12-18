@@ -39,7 +39,7 @@ struct ControlsPanel: View {
             } header: {
                 Text("API keys")
             } footer: {
-                Text("Keys are kept in this device's Keychain.")
+                Text("Keys are kept in your iCloud Keychain, so a key entered here reaches your other devices.")
             }
         }
         #if os(macOS)

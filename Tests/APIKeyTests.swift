@@ -63,7 +63,7 @@ struct APIKeyTests {
 
     @Test("The Keychain stores, replaces and removes a key")
     func keychain() throws {
-        let keys = KeychainKeys(service: "talkative.tests.\(UUID().uuidString)")
+        let keys = KeychainKeys(service: "talkative.tests.\(UUID().uuidString)", legacyService: nil, syncs: false)
         defer { try? keys.setKey(nil, for: .anthropic) }
         #expect(keys.key(for: .anthropic) == nil)
         try keys.setKey("first", for: .anthropic)
@@ -74,5 +74,44 @@ struct APIKeyTests {
         try keys.setKey(nil, for: .anthropic)
         #expect(keys.key(for: .anthropic) == nil)
         try keys.setKey(nil, for: .anthropic)  // removing a missing key is not an error
+    }
+
+    @Test("A key stored by a version that kept each app's keys apart is moved to the shared place")
+    func keychainMovesOldKey() throws {
+        let id = UUID().uuidString
+        let old = KeychainKeys(service: "talkative.tests.old.\(id)", legacyService: nil, syncs: false)
+        let keys = KeychainKeys(service: "talkative.tests.\(id)", legacyService: old.service, syncs: false)
+        defer {
+            try? old.setKey(nil, for: .xAI)
+            try? keys.setKey(nil, for: .xAI)
+        }
+        try old.setKey("earlier", for: .xAI)
+        #expect(keys.key(for: .xAI) == "earlier")
+        #expect(old.key(for: .xAI) == nil)
+        #expect(KeychainKeys(service: keys.service, legacyService: nil, syncs: false).key(for: .xAI) == "earlier")
+        try keys.setKey(nil, for: .xAI)
+        #expect(keys.key(for: .xAI) == nil)
+    }
+
+    @Test("A key that arrived from another device is noticed, and replaces the client built with the old one")
+    func refresh() throws {
+        let keys = MemoryKeys([.anthropic: "old"])
+        model.keys = keys
+        model.claudeClient = ClaudeClient(apiKey: "old")
+        model.xAIClient = XAIClient(apiKey: "gone")
+        try keys.setKey("new", for: .anthropic)
+        try keys.setKey("sk_abc", for: .elevenLabs)
+        model.refreshKeys()
+        #expect(model.providersWithKey == [.anthropic, .elevenLabs])
+        #expect(model.claudeClient == nil)
+        #expect(model.xAIClient == nil)
+    }
+
+    @Test("Looking again changes nothing when no key has changed")
+    func refreshKeepsClients() {
+        model.keys = MemoryKeys([.anthropic: "same"])
+        model.claudeClient = ClaudeClient(apiKey: "same")
+        model.refreshKeys()
+        #expect(model.claudeClient != nil)
     }
 }

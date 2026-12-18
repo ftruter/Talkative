@@ -73,7 +73,7 @@ final class AppModel {
     // MARK: API keys
 
     /// Where API keys are kept. A plain `AppModel()` keeps them in memory; the running app uses the
-    /// Keychain.
+    /// Keychain, which iCloud shares with the user's other devices.
     @ObservationIgnored var keys: any APIKeyStoring = MemoryKeys() {
         didSet { providersWithKey = Self.providers(withKeyIn: keys) }
     }
@@ -90,8 +90,24 @@ final class AppModel {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         try keys.setKey(key.isEmpty ? nil : key, for: provider)
         providersWithKey = Self.providers(withKeyIn: keys)
-        // Drop whatever was built with the old key. A dropped conversation restarts from the
-        // visible messages, so the thread is kept.
+        forgetClient(of: provider)
+    }
+
+    /// Looks at the stored keys again. iCloud Keychain can bring a key entered on another device,
+    /// or take one away, while the app is running, and does not say when it has.
+    func refreshKeys() {
+        providersWithKey = Self.providers(withKeyIn: keys)
+        let inUse: [APIKeyProvider: String?] = [
+            .elevenLabs: elevenLabsClient?.apiKey, .anthropic: claudeClient?.apiKey, .xAI: xAIClient?.apiKey,
+        ]
+        for case let (provider, used?) in inUse where keys.key(for: provider) != used {
+            forgetClient(of: provider)
+        }
+    }
+
+    /// Drops whatever was built with the old key. A dropped conversation restarts from the visible
+    /// messages, so the thread is kept.
+    private func forgetClient(of provider: APIKeyProvider) {
         switch provider {
         case .elevenLabs:
             elevenLabsClient = nil
