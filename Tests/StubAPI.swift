@@ -128,11 +128,19 @@ final class StubPlayer: SpeechPlaying {
     private(set) var formats: [SpeechFormat] = []
     private(set) var stops = 0
     var failure: (any Error)?
+    /// Band strengths reported once playback starts.
+    var bands: [Float]?
+    /// Called while the audio is playing, after any bands are reported.
+    var whilePlaying: (@MainActor () async -> Void)?
 
-    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws {
+    func play(
+        _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
+    ) async throws {
         if let failure { throw failure }
         played.append((try await LLMTransport.collect(audio), rate))
         formats.append(format)
+        if let bands { meter(bands) }
+        await whilePlaying?()
     }
 
     func stop() { stops += 1 }

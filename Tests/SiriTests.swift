@@ -49,7 +49,7 @@ struct SiriSendTests {
         model.llmProvider = .siri
         await model.send("What is my favourite colour?")
         #expect(received == [
-            TranscriptTurn(speaker: .user, text: "My favourite colour is teal."),
+            TranscriptTurn(speaker: .user, text: "My favourite colour is teal.\n\n" + TranscriptTurn.authorNote(["Claude"])),
             TranscriptTurn(speaker: .assistant, text: "Noted, teal."),
         ])
         #expect(model.messages.map(\.author) == [nil, "Claude", nil, "Siri"])
@@ -160,6 +160,19 @@ struct SiriToolTests {
         #expect(text.hasPrefix(SiriConversation.system))
         #expect(text.hasSuffix("User: Speak faster.\nAssistant: I've set the speed to 1.5."))
         #expect(SiriConversation.instructions(after: []) == SiriConversation.system)
+    }
+
+    @Test("Who answered each earlier turn is told in the instructions too")
+    func earlierAuthors() throws {
+        guard #available(macOS 26.0, *) else { return }
+        let turns = TranscriptTurn.turns(from: [
+            Message(role: .user, text: "How tall is Everest?"),
+            Message(role: .assistant, text: "About 8,849 metres.", author: "Claude"),
+        ])
+        let note = TranscriptTurn.authorNote(["Claude"])
+        #expect(SiriConversation.instructions(after: turns)
+            .hasSuffix("User: How tall is Everest?\n\n\(note)\nAssistant: About 8,849 metres."))
+        #expect(SiriConversation.system.contains("bracketed app note"))
     }
 }
 

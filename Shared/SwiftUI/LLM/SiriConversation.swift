@@ -77,7 +77,10 @@ final class SiriConversation: LLMConversation {
         Answer ordinary questions directly. When the user asks, in any language, for a different \
         voice, provider or speaking speed, or about noise levels, call the matching tool first and \
         then say what it returned; never say you have done something without calling it. Earlier \
-        replies may be from another assistant whose tool calls you cannot see; do not copy them.
+        replies may be from another assistant whose tool calls you cannot see; do not copy them. \
+        An earlier user message may end with a bracketed app note naming the assistant that \
+        answered it. Unless the note names Siri, that answer came from that other assistant and \
+        not from you. Never say or write such a note.
         """
 
     private let tools: [SiriTool]

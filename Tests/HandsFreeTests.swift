@@ -7,8 +7,12 @@ import Testing
 private final class HeldPlayer: SpeechPlaying {
     private var finished: CheckedContinuation<Void, Never>?
     private(set) var stops = 0
+    /// True once the audio has arrived and is being played.
+    var isPlaying: Bool { finished != nil }
 
-    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws {
+    func play(
+        _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
+    ) async throws {
         await withCheckedContinuation { finished = $0 }
     }
 
@@ -92,7 +96,8 @@ struct HandsFreeTests {
         let model = model(api, player: player)
         model.speak("A long reply.")
         #expect(!model.canHear)
-        await eventually { model.isSpeaking }
+        // `isSpeaking` is already true while the audio is on its way; wait until it plays.
+        await eventually { player.isPlaying }
         #expect(model.isSpeaking)
 
         // The app's own voice, loud in the microphone, then a pause.
@@ -116,7 +121,8 @@ struct HandsFreeTests {
         model.audio.cancelsEcho = true
         model.speak("A long reply.")
         #expect(model.canHear)
-        await eventually { model.isSpeaking }
+        // `isSpeaking` is already true while the audio is on its way; wait until it plays.
+        await eventually { player.isPlaying }
 
         feed(model.audio, Self.quiet, seconds: 0.5)
         feed(model.audio, Self.loud, seconds: 0.2)
@@ -130,7 +136,8 @@ struct HandsFreeTests {
 
         feed(model.audio, Self.loud, seconds: 0.6)
         feed(model.audio, Self.quiet, seconds: 1)
-        await eventually { model.messages.count == 2 }
+        // The reply joins the conversation with its first words; wait for the rest.
+        await eventually { model.messages.count == 2 && !model.isResponding }
         #expect(model.messages.map(\.text) == ["Stop, tell me something else.", "Of course."])
         #expect(model.messages.map(\.role) == [.user, .assistant])
         model.stopSpeaking()
@@ -148,7 +155,7 @@ struct HandsFreeTests {
             feed(model.audio, Self.quiet, seconds: 0.5)
             feed(model.audio, Self.loud, seconds: 1)
             feed(model.audio, Self.quiet, seconds: 1)
-            await eventually { model.messages.count == turn * 2 }
+            await eventually { model.messages.count == turn * 2 && !model.isResponding }
             await model.speechTask?.value
             #expect(model.canHear)
         }

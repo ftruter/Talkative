@@ -231,6 +231,64 @@ struct SpeakingTests {
         #expect(player.stops > before)
     }
 
+    @Test("A reply counts as being spoken until it finishes, and its sound drives the animation")
+    func speakingState() async {
+        _ = speaking([voicePage(Self.catalogue), audio])
+        var loud = [Float](repeating: 0, count: Spectrum.bandCount)
+        loud[1] = 0.01
+        player.bands = loud
+        var during: (speaking: Bool, spectrum: [Float]?) = (false, nil)
+        player.whilePlaying = { [model] in during = (model.isSpeaking, model.speechSpectrum) }
+
+        model.speak("Hello.")
+        #expect(model.isSpeaking)  // from the moment the audio is asked for
+        #expect(model.speechSpectrum == nil)
+        await model.speechTask?.value
+
+        #expect(during.speaking)
+        #expect((during.spectrum?[1] ?? 0) > 0.5)
+        #expect(during.spectrum?[2] == 0)
+        #expect(!model.isSpeaking)
+        #expect(model.speechSpectrum == nil)
+    }
+
+    @Test("Stopping ends the speaking state at once")
+    func stops() async {
+        _ = speaking([voicePage(Self.catalogue), audio])
+        player.bands = [Float](repeating: 0.01, count: Spectrum.bandCount)
+        player.whilePlaying = { [model] in
+            model.stopSpeaking()
+            #expect(!model.isSpeaking)
+            #expect(model.speechSpectrum == nil)
+        }
+        model.speak("Hello.")
+        let task = model.speechTask
+        await task?.value
+        #expect(player.stops > 0)
+        #expect(!model.isSpeaking)
+        #expect(model.messages.isEmpty)
+    }
+
+    @Test("A stopped reply finishing late does not end the one that replaced it")
+    func replaced() async {
+        _ = speaking([voicePage(Self.catalogue), audio, audio])
+        await model.loadVoices()
+        model.speak("One.")
+        let first = model.speechTask
+        var whenFirstEnded: Bool?
+        player.whilePlaying = { [model] in
+            await first?.value
+            whenFirstEnded = model.isSpeaking
+        }
+        model.speak("Two.")
+        await model.speechTask?.value
+        #expect(whenFirstEnded == true)
+        #expect(!model.isSpeaking)
+        #expect(player.played.count == 1)
+        // Being stopped is not a failure to report.
+        #expect(model.messages.isEmpty)
+    }
+
     @Test("Loading voices replaces the starter list and keeps a selection of the same name")
     func loadVoices() async {
         let api = speaking([voicePage(Self.catalogue)])
@@ -370,5 +428,52 @@ struct StreamReadingTests {
         #expect(reply.append(".", startsBlock: false) == ".")
         #expect(reply.append("\nBye. ", startsBlock: true) == "\nBye. ")
         #expect(reply.trimmed == "One moment. Done.\nBye.")
+    }
+}
+
+@Suite("Speech waveform")
+struct SpeechWaveformTests {
+    /// A 16-bit mono WAV file holding a sine wave.
+    private func wav(frequency: Double, seconds: Double, sampleRate: Int = 32_000) -> Data {
+        let count = Int(seconds * Double(sampleRate))
+        var data = Data()
+        func append<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        data.append(contentsOf: Array("RIFF".utf8)); append(UInt32(36 + count * 2))
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); append(UInt32(16))
+        append(UInt16(1)); append(UInt16(1)); append(UInt32(sampleRate)); append(UInt32(sampleRate * 2))
+        append(UInt16(2)); append(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); append(UInt32(count * 2))
+        for index in 0..<count {
+            append(Int16(16_000 * sin(2 * Double.pi * frequency * Double(index) / Double(sampleRate))))
+        }
+        return data
+    }
+
+    @Test("Decoded audio gives the bands being heard at a moment of playback")
+    func decodes() throws {
+        var reader = SampleReader()
+        let samples = reader.read(try MP3.samples(from: wav(frequency: 3_000, seconds: 0.5)))
+        // Half a second, resampled to the rate the player works at.
+        #expect(abs(samples.count - 12_000) < 200)
+        var waveform = SpeechWaveform(sampleRate: SpeechFormat.sampleRate)
+        waveform.append(samples.map { Float($0) / 32768 })
+        // Bands are 750 Hz wide at this sample rate, so 3 kHz is band 4.
+        let bands = waveform.bands(at: 0.25)
+        #expect(bands.count == Spectrum.bandCount)
+        #expect(bands.indices.max { bands[$0] < bands[$1] } == 4)
+    }
+
+    @Test("Beyond the end of the audio there is silence")
+    func pastTheEnd() {
+        let waveform = SpeechWaveform(samples: [Float](repeating: 0.5, count: 2_000), sampleRate: 1_000)
+        #expect(waveform.bands(at: 5).allSatisfy { $0 == 0 })
+        #expect(waveform.bands(at: 1)[0] > 0)
+    }
+
+    @Test("Audio that cannot be read is an error")
+    func unreadable() {
+        #expect(throws: (any Error).self) { try MP3.samples(from: Data("mp3-bytes".utf8)) }
     }
 }

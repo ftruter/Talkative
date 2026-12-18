@@ -1,11 +1,11 @@
 import AVFoundation
 
-/// Decodes MP3 speech into the samples `SpeechPlayer` plays.
+/// Decodes compressed speech such as MP3 into the samples `SpeechPlayer` plays.
 enum MP3 {
     /// The audio as 16-bit little-endian mono samples at `SpeechFormat.sampleRate`.
     static func samples(from mp3: Data) throws -> Data {
         // AVAudioFile reads from disk only.
-        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".mp3")
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try mp3.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 

@@ -8,7 +8,11 @@ protocol SpeechPlaying: AnyObject {
     /// - Parameters:
     ///   - audio: the speech, in pieces of any size.
     ///   - rate: playback speed, where 1 is as recorded.
-    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws
+    ///   - meter: called many times a second during playback with the strength of each frequency
+    ///     band of what is being heard, as `Spectrum.magnitudes` gives them.
+    func play(
+        _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
+    ) async throws
     func stop()
 }
 
@@ -46,12 +50,20 @@ final class SpeechPlayer: SpeechPlaying {
     private var finished: CheckedContinuation<Void, Never>?
     /// Tells one `play` from the next, so a late report about an earlier one is ignored.
     private var playing = 0
+    /// What has been queued of the audio being played, for the sound animation.
+    private var waveform = SpeechWaveform(sampleRate: SpeechFormat.sampleRate)
+    private var metering: Task<Void, Never>?
+
+    /// Time between frames of the sound animation, about what the microphone gives.
+    private static let meterInterval = Duration.milliseconds(22)
 
     private nonisolated static var format: AVAudioFormat {
         AVAudioFormat(standardFormatWithSampleRate: SpeechFormat.sampleRate, channels: 1)!
     }
 
-    func play(_ audio: LLMTransport.Body, format: SpeechFormat, rate: Double) async throws {
+    func play(
+        _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
+    ) async throws {
         stop()
         // On the Mac these do nothing; elsewhere they route playback past the silent switch and
         // alongside the microphone.
@@ -60,6 +72,14 @@ final class SpeechPlayer: SpeechPlaying {
         try start(rate: rate)
         playing += 1
         let current = playing
+        waveform = SpeechWaveform(sampleRate: SpeechFormat.sampleRate)
+        metering = Task { [weak self] in
+            while !Task.isCancelled, let self, current == self.playing {
+                if let time = self.playbackTime { meter(self.waveform.bands(at: time)) }
+                try? await Task.sleep(for: Self.meterInterval)
+            }
+        }
+        defer { if current == playing { metering?.cancel() } }
 
         try await withTaskCancellationHandler {
             var samples = SampleReader()
@@ -67,12 +87,12 @@ final class SpeechPlayer: SpeechPlaying {
             case .pcm:
                 for try await chunk in audio {
                     guard current == playing else { return }
-                    Self.schedule(samples.read(chunk), on: node)
+                    queue(samples.read(chunk))
                 }
             case .mp3:
                 let decoded = try MP3.samples(from: try await LLMTransport.collect(audio))
                 guard current == playing else { return }
-                Self.schedule(samples.read(decoded), on: node)
+                queue(samples.read(decoded))
             }
             guard current == playing else { return }
             // Buffers play in the order scheduled, so when a last, silent one has been played
@@ -90,8 +110,22 @@ final class SpeechPlayer: SpeechPlaying {
         }
     }
 
+    /// How far into the queued audio playback has got, in seconds.
+    private var playbackTime: TimeInterval? {
+        guard let rendered = node.lastRenderTime, let time = node.playerTime(forNodeTime: rendered) else { return nil }
+        return Double(time.sampleTime) / time.sampleRate
+    }
+
+    private func queue(_ samples: [Int16]) {
+        let samples = samples.map { Float($0) / 32768 }
+        waveform.append(samples)
+        Self.schedule(samples, on: node)
+    }
+
     func stop() {
         playing += 1
+        metering?.cancel()
+        metering = nil
         node.stop()
         finish()
     }
@@ -136,7 +170,7 @@ final class SpeechPlayer: SpeechPlaying {
     /// Queues samples to play after those already queued. Called from a nonisolated context
     /// because the report of their having played arrives on an audio thread.
     private nonisolated static func schedule(
-        _ samples: [Int16], on node: AVAudioPlayerNode, played: (@Sendable () -> Void)? = nil
+        _ samples: [Float], on node: AVAudioPlayerNode, played: (@Sendable () -> Void)? = nil
     ) {
         guard !samples.isEmpty,
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
@@ -146,7 +180,7 @@ final class SpeechPlayer: SpeechPlaying {
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
         for (index, sample) in samples.enumerated() {
-            channel[index] = Float(sample) / 32768
+            channel[index] = sample
         }
         if let played {
             node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played() }

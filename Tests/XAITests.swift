@@ -244,10 +244,31 @@ struct ProviderSwitchTests {
             Message(role: .user, text: "unanswered"),
         ]
         #expect(TranscriptTurn.turns(from: messages) == [
-            TranscriptTurn(speaker: .user, text: "one\ntwo"),
+            TranscriptTurn(speaker: .user, text: "one\ntwo\n\n" + TranscriptTurn.authorNote(["Claude"])),
             TranscriptTurn(speaker: .assistant, text: "reply"),
         ])
         #expect(TranscriptTurn.turns(from: []).isEmpty)
+    }
+
+    @Test("Each reply's author is noted on the user turn it answered, never on the reply")
+    func authors() {
+        let turns = TranscriptTurn.turns(from: [
+            Message(role: .user, text: "first"),
+            Message(role: .assistant, text: "from Claude", author: "Claude"),
+            Message(role: .user, text: "second"),
+            Message(role: .assistant, text: "from Grok", author: "xAI"),
+            Message(role: .assistant, text: "and Siri", author: "Siri"),
+            Message(role: .user, text: "third"),
+            Message(role: .assistant, text: "from nobody"),
+        ])
+        #expect(turns.map(\.text) == [
+            "first\n\n[App note, not said by the user: Claude answered this.]",
+            "from Claude",
+            "second\n\n[App note, not said by the user: xAI and Siri answered this.]",
+            "from Grok\nand Siri",
+            "third",
+            "from nobody",
+        ])
     }
 
     @Test("xAI replies join the conversation under its name")
@@ -275,7 +296,7 @@ struct ProviderSwitchTests {
         #expect(model.messages.map(\.author) == [nil, "Claude", nil, "xAI"])
         let sent = try #require(xAI.bodies.first?["input"]?.arrayValue)
         #expect(sent.dropFirst() == [
-            ["role": "user", "content": "My favourite colour is teal."],
+            ["role": "user", "content": .string("My favourite colour is teal.\n\n" + TranscriptTurn.authorNote(["Claude"]))],
             ["role": "assistant", "content": "Noted, teal."],
             ["role": "user", "content": "What is my favourite colour?"],
         ])
@@ -295,13 +316,20 @@ struct ProviderSwitchTests {
         await model.send("third")
 
         let sent = try #require(claude.bodies.last?["messages"]?.arrayValue)
-        #expect(sent.map { $0["content"] } == ["first", "One.", "second", "Two.", "third"])
+        #expect(sent.map { $0["content"] } == [
+            .string("first\n\n" + TranscriptTurn.authorNote(["Claude"])), "One.",
+            .string("second\n\n" + TranscriptTurn.authorNote(["xAI"])), "Two.",
+            "third",
+        ])
         #expect(sent.map { $0["role"] } == ["user", "assistant", "user", "assistant", "user"])
     }
 
-    @Test("Each provider gets a prompt naming it")
+    @Test("Each provider gets a prompt naming it, and the name author notes use for it")
     func prompts() {
         #expect(ClaudeConversation.system.contains("You are Claude"))
         #expect(XAIConversation.system.contains("You are Grok"))
+        // Grok's replies are shown under its provider's name, which is what author notes use.
+        #expect(ClaudeConversation.system.contains("Claude means you"))
+        #expect(XAIConversation.system.contains("xAI means you"))
     }
 }
