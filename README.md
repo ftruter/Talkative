@@ -47,20 +47,11 @@ These tools are available only to the LLM providers inside the app. The app does
 
 ## API keys
 
-These keys are short-lived and the application will need to be updated frequently to receive new hard-coded API keys
-See (file)[./.secrets.json] with general shape:-
+The app needs a key for each service it talks to: ElevenLabs or xAI for speech, and Anthropic or xAI for replies. Enter them in the app, under **API keys** in the controls. Paste a key and choose Save; the row then reads "Saved". To replace a key, paste the new one over it. To remove one, choose the bin beside it.
 
-```json
-{
-    "ApiKeys": {
-        "ElevenLabs": "sk_...",
-        "xAI": "xai-...",
-        "Anthropic": "sk-ant-..."
-    }
-}
-```
+Keys are kept in the device's Keychain, so each device (and each of the six apps) needs its keys entered once. They are never shown again after saving, are not copied to other devices or backups, and are not part of the built app, so a build can be shared without sharing keys. Keys are short-lived: when a provider rejects one, the conversation says so and a new key can be entered without rebuilding.
 
-This file is not in the repository. Create it yourself and add your own API keys in.
+On a Mac build that is not signed with a development team, macOS asks for permission to read the saved keys again after each rebuild. Sign the build (see Signing) to avoid this.
 
 While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is waiting for the LLM, so one thing is answered at a time.
 
@@ -69,8 +60,6 @@ A conversation can run without touching the screen: turn Listen on once, then sp
 Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
 
 Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is not offered there, nor on devices that cannot run Apple Intelligence.
-
-Each build copies the file into the app as `Secrets.json`, so rebuild after changing a key. Without the file the app still builds, and says in the conversation that a key is missing. Anyone with a copy of a built app can read the keys out of it, so do not distribute builds.
 
 ## Signing
 
@@ -117,7 +106,6 @@ xcodebuild test -project talkative.xcodeproj -scheme Mac -destination "platform=
 ```
 Root/
 ├─.gitignore
-├─.secrets.json (not in repo)
 ├─.local.xcconfig (not in repo)
 ├─LICENSE
 ├─README.md

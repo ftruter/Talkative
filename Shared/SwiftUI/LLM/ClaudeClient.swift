@@ -11,9 +11,9 @@ enum ClaudeError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey:
-            "No Anthropic API key. Add one to .secrets.json and rebuild."
+            "No Anthropic API key. Enter one under API keys in the controls."
         case .api(status: 401, _, _):
-            "The Anthropic API key was rejected. Keys are short-lived: update .secrets.json and rebuild."
+            "The Anthropic API key was rejected. Keys are short-lived: enter a new one under API keys in the controls."
         case .api(_, _, let message):
             "Claude could not reply: \(message)"
         case .invalidResponse:
