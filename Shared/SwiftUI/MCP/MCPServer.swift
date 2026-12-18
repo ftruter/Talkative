@@ -2,9 +2,12 @@ import Foundation
 
 /// Answers Model Context Protocol requests for the app's tools.
 ///
-/// It handles JSON-RPC messages and is independent of transport: pass each incoming message to
-/// `handle(_:)` and send back what it returns. An in-app LLM loop can skip JSON-RPC and use
-/// `tools` and `callTool(_:arguments:)` directly.
+/// The tools are for the app's own LLM loops only, which skip JSON-RPC and use `tools` and
+/// `callTool(_:arguments:)` directly. Outside MCP clients are deliberately not served: no
+/// transport is connected and none should be added (see "MCP tools" in README.md).
+///
+/// `handle(_:)` answers MCP's JSON-RPC messages and is independent of transport. It is kept so
+/// the tools stay checked against the protocol, and is called only by the tests.
 @MainActor
 final class MCPServer {
     static let protocolVersion = "2025-06-18"

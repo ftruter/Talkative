@@ -40,6 +40,10 @@ enum LLMProvider: String, CaseIterable, Identifiable, Sendable {
         case .xAI: "xAI"
         }
     }
+
+    /// The providers that can work on this device. Siri is left out where it never can, so the
+    /// controls and the `select_provider` tool do not offer it there.
+    static let usable: [LLMProvider] = allCases.filter { $0 != .siri || Siri.canWork }
 }
 
 /// A speech-to-text language, identified by its BCP 47 tag.

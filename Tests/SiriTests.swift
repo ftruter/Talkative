@@ -133,24 +133,121 @@ struct SiriToolTests {
         #expect(model.speed == 1.0)
     }
 
-    @Test("A session starts from the instructions, the tool definitions and the earlier turns")
+    @Test("A session starts from the instructions and the tool definitions")
     func transcript() throws {
         guard #available(macOS 26.0, *) else { return }
         let tools = try model.mcp.tools.map { try SiriTool($0) { _ in .null } }
-        let transcript = SiriConversation.transcript(tools: tools, turns: [
-            TranscriptTurn(speaker: .user, text: "I like teal."),
-            TranscriptTurn(speaker: .assistant, text: "Noted."),
-        ])
-        #expect(transcript.count == 3)
-        guard case .instructions(let instructions) = transcript[0],
-              case .prompt(let prompt) = transcript[1],
-              case .response(let response) = transcript[2] else {
+        let transcript = SiriConversation.transcript(tools: tools, turns: [])
+        #expect(transcript.count == 1)
+        guard case .instructions(let instructions) = transcript[0] else {
             Issue.record("unexpected transcript entries")
             return
         }
         #expect(instructions.toolDefinitions.map(\.name) == model.mcp.tools.map(\.name))
         #expect(instructions.segments == [.text(.init(id: instructions.segments[0].id, content: SiriConversation.system))])
-        #expect(prompt.segments.map(\.id).count == 1)
-        #expect(response.segments.count == 1)
+    }
+
+    @Test("Earlier turns are told in the instructions, not replayed as replies without tool calls")
+    func earlierTurns() throws {
+        guard #available(macOS 26.0, *) else { return }
+        let turns = [
+            TranscriptTurn(speaker: .user, text: "Speak faster."),
+            TranscriptTurn(speaker: .assistant, text: "I've set the speed to 1.5."),
+        ]
+        let transcript = SiriConversation.transcript(tools: [], turns: turns)
+        #expect(transcript.count == 1)
+        let text = SiriConversation.instructions(after: turns)
+        #expect(text.hasPrefix(SiriConversation.system))
+        #expect(text.hasSuffix("User: Speak faster.\nAssistant: I've set the speed to 1.5."))
+        #expect(SiriConversation.instructions(after: []) == SiriConversation.system)
     }
 }
+
+@Suite("Siri tool order")
+@MainActor
+struct SiriToolQueueTests {
+    private final class Log { var ran: [String] = [] }
+
+    private let provider = SiriToolQueue.Call(name: "select_provider", arguments: ["kind": "voice", "provider": "xAI"])
+    private let voice = SiriToolQueue.Call(name: "select_voice", arguments: ["voice": "Leo"])
+
+    @Test("Calls started out of order run in the order the model issued them")
+    func order() async {
+        let queue = SiriToolQueue()
+        queue.latestBatch = { SiriToolQueue.Batch(id: "turn", calls: [provider, voice]) }
+        let log = Log()
+        // The framework starts a turn's calls together; here the second one arrives first.
+        let second = Task { await queue.run(voice) { log.ran.append("voice") } }
+        await Task.yield()
+        let first = Task { await queue.run(provider) { log.ran.append("provider") } }
+        await first.value
+        await second.value
+        #expect(log.ran == ["provider", "voice"])
+        #expect(queue.finished == 2)
+    }
+
+    @Test("The same call issued twice in a turn runs twice")
+    func duplicates() async {
+        let queue = SiriToolQueue()
+        queue.latestBatch = { SiriToolQueue.Batch(id: "turn", calls: [voice, voice]) }
+        let log = Log()
+        let one = Task { await queue.run(voice) { log.ran.append("voice") } }
+        let two = Task { await queue.run(voice) { log.ran.append("voice") } }
+        await one.value
+        await two.value
+        #expect(log.ran == ["voice", "voice"])
+    }
+
+    @Test("A call does not wait for ever for an earlier one that never starts")
+    func missingPredecessor() async {
+        let queue = SiriToolQueue()
+        queue.patience = .milliseconds(20)
+        queue.latestBatch = { SiriToolQueue.Batch(id: "turn", calls: [provider, voice]) }
+        let result = await queue.run(voice) { "ran" }
+        #expect(result == "ran")
+    }
+
+    @Test("A call the model's turn does not list runs straight away")
+    func unlisted() async {
+        let queue = SiriToolQueue()
+        #expect(await queue.run(voice) { "ran" } == "ran")
+        queue.latestBatch = { SiriToolQueue.Batch(id: "turn", calls: [provider]) }
+        #expect(await queue.run(voice) { "ran" } == "ran")
+    }
+
+    @Test("A new turn's calls do not wait for the previous turn's")
+    func newTurn() async {
+        let queue = SiriToolQueue()
+        var batch = SiriToolQueue.Batch(id: "one", calls: [provider, voice])
+        queue.latestBatch = { batch }
+        queue.patience = .milliseconds(20)
+        _ = await queue.run(voice) {}
+        batch = SiriToolQueue.Batch(id: "two", calls: [voice])
+        queue.patience = .seconds(60)
+        #expect(await queue.run(voice) { "ran" } == "ran")
+    }
+}
+
+@Suite("Siri reply language")
+struct SiriLanguageTests {
+    @Test("An English reply to a French request is caught")
+    func mismatch() {
+        #expect(SiriLanguage.mismatch(
+            request: "Parle plus lentement, s'il te plaît.", reply: "I've slowed down the voice for you.") == "French")
+    }
+
+    @Test("A reply in the user's language is left alone")
+    func match() {
+        #expect(SiriLanguage.mismatch(
+            request: "Sprich bitte etwas langsamer.", reply: "Ich spreche jetzt langsamer.") == nil)
+        #expect(SiriLanguage.mismatch(
+            request: "Speak a little faster please.", reply: "I've made the voice speak faster.") == nil)
+    }
+
+    @Test("Text too short to be sure of is left alone")
+    func uncertain() {
+        #expect(SiriLanguage.mismatch(request: "OK", reply: "I've slowed down the voice for you.") == nil)
+        #expect(SiriLanguage.mismatch(request: "Adam please", reply: "Je suis passé à la voix Adam.") == nil)
+    }
+}
+

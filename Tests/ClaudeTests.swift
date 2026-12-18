@@ -117,7 +117,7 @@ struct ClaudeClientTests {
 
     @Test("Errors read as sentences for the conversation view")
     func descriptions() {
-        #expect(ClaudeError.missingKey.localizedDescription.contains(".secrets.json"))
+        #expect(ClaudeError.missingKey.localizedDescription.contains("API keys in the controls"))
         #expect(ClaudeError.api(status: 401, type: nil, message: "x").localizedDescription.contains("rejected"))
         #expect(ClaudeError.api(status: 400, type: nil, message: "Bad thing").localizedDescription
             == "Claude could not reply: Bad thing")
@@ -362,33 +362,6 @@ struct SendTests {
         #expect(model.messages.last?.author == "Claude")
     }
 }
-
-@Suite("Secrets")
-struct SecretsTests {
-    @Test("Keys are read from the README's file shape")
-    func parse() {
-        let json = #"{"ApiKeys": {"ElevenLabs": "sk_abc", "xAI": "xai-def", "Anthropic": "sk-ant-ghi"}}"#
-        #expect(Secrets(json: Data(json.utf8)) == Secrets(elevenLabs: "sk_abc", xAI: "xai-def", anthropic: "sk-ant-ghi"))
-    }
-
-    @Test("Placeholders, blanks and missing keys count as no key")
-    func placeholders() {
-        let json = #"{"ApiKeys": {"ElevenLabs": "sk_...", "xAI": ""}}"#
-        #expect(Secrets(json: Data(json.utf8)) == Secrets())
-    }
-
-    @Test("Unreadable data gives no keys", arguments: ["", "not json", "[]", #"{"Other": 1}"#])
-    func malformed(json: String) {
-        #expect(Secrets(json: Data(json.utf8)) == Secrets())
-    }
-
-    @Test("A bundle without a secrets file gives no keys")
-    func missingFile() {
-        #expect(Secrets.load(from: Bundle(for: BundleMarker.self)) == Secrets())
-    }
-}
-
-private final class BundleMarker {}
 
 struct Seen: Equatable {
     var texts: [String]
