@@ -181,22 +181,37 @@ final class SiriConversation: LLMConversation {
     }
 
     /// The instructions, tool definitions and earlier turns, in the form a session starts from.
+    ///
+    /// Earlier turns go into the instructions as text, not in as prompts and responses: they
+    /// carry no tool calls, and a model shown replies like "I've set the speed" with no call
+    /// behind them answers the next request the same way, changing nothing.
     static func transcript(tools: [SiriTool], turns: [TranscriptTurn]) -> Transcript {
-        var entries: [Transcript.Entry] = [
+        Transcript(entries: [
             .instructions(Transcript.Instructions(
-                segments: [.text(Transcript.TextSegment(content: system))],
+                segments: [.text(Transcript.TextSegment(content: instructions(after: turns)))],
                 toolDefinitions: tools.map {
                     Transcript.ToolDefinition(name: $0.name, description: $0.description, parameters: $0.parameters)
                 }))
-        ]
-        for turn in turns {
-            let segments: [Transcript.Segment] = [.text(Transcript.TextSegment(content: turn.text))]
+        ])
+    }
+
+    /// The system prompt, followed by what has been said so far.
+    static func instructions(after turns: [TranscriptTurn]) -> String {
+        guard !turns.isEmpty else { return system }
+        let said = turns.map { turn in
             switch turn.speaker {
-            case .user: entries.append(.prompt(Transcript.Prompt(segments: segments)))
-            case .assistant: entries.append(.response(Transcript.Response(assetIDs: [], segments: segments)))
+            case .user: "User: " + turn.text
+            case .assistant: "Assistant: " + turn.text
             }
         }
-        return Transcript(entries: entries)
+        return system + """
+
+
+            The conversation so far is below, for context only. The tool calls made during it \
+            are not shown, and the settings may have changed since, so call a tool for every \
+            new request.
+
+            """ + said.joined(separator: "\n")
     }
 
     // MARK: Errors

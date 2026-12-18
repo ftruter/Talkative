@@ -133,25 +133,33 @@ struct SiriToolTests {
         #expect(model.speed == 1.0)
     }
 
-    @Test("A session starts from the instructions, the tool definitions and the earlier turns")
+    @Test("A session starts from the instructions and the tool definitions")
     func transcript() throws {
         guard #available(macOS 26.0, *) else { return }
         let tools = try model.mcp.tools.map { try SiriTool($0) { _ in .null } }
-        let transcript = SiriConversation.transcript(tools: tools, turns: [
-            TranscriptTurn(speaker: .user, text: "I like teal."),
-            TranscriptTurn(speaker: .assistant, text: "Noted."),
-        ])
-        #expect(transcript.count == 3)
-        guard case .instructions(let instructions) = transcript[0],
-              case .prompt(let prompt) = transcript[1],
-              case .response(let response) = transcript[2] else {
+        let transcript = SiriConversation.transcript(tools: tools, turns: [])
+        #expect(transcript.count == 1)
+        guard case .instructions(let instructions) = transcript[0] else {
             Issue.record("unexpected transcript entries")
             return
         }
         #expect(instructions.toolDefinitions.map(\.name) == model.mcp.tools.map(\.name))
         #expect(instructions.segments == [.text(.init(id: instructions.segments[0].id, content: SiriConversation.system))])
-        #expect(prompt.segments.map(\.id).count == 1)
-        #expect(response.segments.count == 1)
+    }
+
+    @Test("Earlier turns are told in the instructions, not replayed as replies without tool calls")
+    func earlierTurns() throws {
+        guard #available(macOS 26.0, *) else { return }
+        let turns = [
+            TranscriptTurn(speaker: .user, text: "Speak faster."),
+            TranscriptTurn(speaker: .assistant, text: "I've set the speed to 1.5."),
+        ]
+        let transcript = SiriConversation.transcript(tools: [], turns: turns)
+        #expect(transcript.count == 1)
+        let text = SiriConversation.instructions(after: turns)
+        #expect(text.hasPrefix(SiriConversation.system))
+        #expect(text.hasSuffix("User: Speak faster.\nAssistant: I've set the speed to 1.5."))
+        #expect(SiriConversation.instructions(after: []) == SiriConversation.system)
     }
 }
 
