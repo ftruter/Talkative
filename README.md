@@ -41,6 +41,8 @@ Scrolling conversation
 - List available voices
 - Select a different voice speed
 
+These tools are available only to the LLM providers inside the app. The app does not listen for outside MCP clients: it opens no port and has no MCP transport, by design.
+
 ## API keys
 
 These keys are short-lived and the application will need to be updated frequently to receive new hard-coded API keys
