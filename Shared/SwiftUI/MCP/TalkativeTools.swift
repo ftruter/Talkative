@@ -56,8 +56,8 @@ struct TalkativeTools {
             ]),
         MCPTool(
             name: "select_voice",
-            description: "Switch to a different text-to-speech voice from the current voice provider. "
-                + "Use list_voices to see what is available.",
+            description: "Switch to a different text-to-speech voice from the current voice provider, "
+                + "by name. A voice that is not available is reported with the ones that are.",
             inputSchema: [
                 "type": "object",
                 "properties": [
@@ -69,7 +69,8 @@ struct TalkativeTools {
         MCPTool(
             name: "list_voices",
             description: "List the text-to-speech voices available from the current voice provider, "
-                + "and which one is selected.",
+                + "and which one is selected. For when the user asks what voices there are; it "
+                + "does not change the voice.",
             inputSchema: ["type": "object", "properties": [:], "additionalProperties": false]),
         MCPTool(
             name: "set_voice_speed",
