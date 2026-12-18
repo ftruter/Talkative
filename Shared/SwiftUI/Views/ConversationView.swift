@@ -7,10 +7,10 @@ struct ConversationView: View {
 
     var body: some View {
         if messages.isEmpty && !isResponding {
-            ContentUnavailableView(
-                "No conversation yet",
-                systemImage: "bubble.left.and.bubble.right",
-                description: Text("Type a message to start."))
+            // The frame matters: without it the empty state takes only its own height on
+            // visionOS, and the whole column floats in the middle of the window.
+            emptyState
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -39,6 +39,21 @@ struct ConversationView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        #if os(watchOS)
+        // The standard empty state is taller than the space above the message field.
+        Text("No conversation yet")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        #else
+        ContentUnavailableView(
+            "No conversation yet",
+            systemImage: "bubble.left.and.bubble.right",
+            description: Text("Type a message to start."))
+        #endif
     }
 
     private static let progressID = "progress"
