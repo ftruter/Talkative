@@ -19,7 +19,7 @@ struct ControlsPanel: View {
             }
             Section("LLM provider") {
                 Picker("LLM provider", selection: $model.llmProvider) {
-                    ForEach(LLMProvider.allCases) { Text($0.name).tag($0) }
+                    ForEach(model.llmProviders) { Text($0.name).tag($0) }
                 }
                 .segmentedWhereAvailable()
             }

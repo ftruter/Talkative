@@ -37,6 +37,18 @@ enum SiriError: Error, Equatable, LocalizedError {
 /// `com.apple.developer.private-cloud-compute` entitlement, which Apple grants on request,
 /// touching it stops the app with a fatal error.
 enum Siri {
+    /// False where Siri can never reply: on Apple TV and Apple Watch, on systems before
+    /// version 26, and on devices too old for Apple Intelligence. Apple Intelligence being
+    /// turned off, or its model still downloading, does not count; the user can change those.
+    static let canWork: Bool = {
+        #if canImport(FoundationModels) && !os(tvOS) && !os(watchOS)
+        if #available(iOS 26.0, macOS 26.0, visionOS 26.0, *) {
+            return SystemLanguageModel.default.availability != .unavailable(.deviceNotEligible)
+        }
+        #endif
+        return false
+    }()
+
     /// A conversation with Apple's model, or an error saying why this device cannot have one.
     @MainActor
     static func conversation(tools: MCPServer, transcript: [TranscriptTurn]) throws -> any LLMConversation {

@@ -20,7 +20,7 @@ Purpose: test SST/TTS AI
 ## Interface
 
 Segmented control: Select voice provider: ElevenLABs ┆ xAI
-Segmented control: Select LLM provider: Claude ┆ Siri ┆ xAI
+Segmented control: Select LLM provider: Claude ┆ Siri ┆ xAI (Siri only where the device supports it)
 Drop-down list: Select TTS voice
 Drop-down list: Select STT language
 Range control: Select speaker speed
@@ -68,7 +68,7 @@ A conversation can run without touching the screen: turn Listen on once, then sp
 
 Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
 
-Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is unavailable there.
+Siri needs no key: it uses Apple's on-device language model through the FoundationModels framework, which requires Apple Intelligence and version 26 or later of the system software. Apple has no on-device model on Apple TV or Apple Watch, so Siri is not offered there, nor on devices that cannot run Apple Intelligence.
 
 Each build copies the file into the app as `Secrets.json`, so rebuild after changing a key. Without the file the app still builds, and says in the conversation that a key is missing. Anyone with a copy of a built app can read the keys out of it, so do not distribute builds.
 
