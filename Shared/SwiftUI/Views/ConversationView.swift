@@ -45,7 +45,7 @@ struct ConversationView: View {
     private var emptyState: some View {
         #if os(watchOS)
         // The full empty state is taller than the room the watch has for the conversation.
-        Text("Type a message to start.")
+        Text("Speak or type a message.")
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
@@ -53,7 +53,7 @@ struct ConversationView: View {
         ContentUnavailableView(
             "No conversation yet",
             systemImage: "bubble.left.and.bubble.right",
-            description: Text("Type a message to start."))
+            description: Text("Tap Listen and speak, or type a message."))
         #endif
     }
 

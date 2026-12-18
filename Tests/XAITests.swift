@@ -78,7 +78,7 @@ struct XAIClientTests {
     func descriptions() {
         #expect(XAIError.missingKey.localizedDescription.contains(".secrets.json"))
         #expect(XAIError.api(status: 401, message: "x").localizedDescription.contains("rejected"))
-        #expect(XAIError.api(status: 400, message: "Bad thing").localizedDescription == "xAI could not reply: Bad thing")
+        #expect(XAIError.api(status: 400, message: "Bad thing").localizedDescription == "xAI reported an error: Bad thing")
     }
 }
 
