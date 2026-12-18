@@ -45,6 +45,8 @@ struct UtteranceDetector {
 
     /// True from the start of an utterance until it ends.
     var isHearingSpeech: Bool { collected != nil }
+    /// How much loud sound the utterance in progress holds so far.
+    var speechTime: TimeInterval { collected == nil ? 0 : loudTime }
 
     /// Takes one buffer and its mean-square power. Returns the utterance this buffer completes.
     mutating func ingest(samples: [Float], power: Float, sampleRate: Double) -> Utterance? {
