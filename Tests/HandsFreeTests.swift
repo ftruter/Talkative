@@ -7,8 +7,10 @@ import Testing
 private final class HeldPlayer: SpeechPlaying {
     private var finished: CheckedContinuation<Void, Never>?
     private(set) var stops = 0
+    /// True once the audio has arrived and is being played.
+    var isPlaying: Bool { finished != nil }
 
-    func play(_ audio: Data, rate: Double) async throws {
+    func play(_ audio: Data, rate: Double, meter: @escaping @MainActor ([Float]) -> Void) async throws {
         await withCheckedContinuation { finished = $0 }
     }
 
@@ -92,7 +94,8 @@ struct HandsFreeTests {
         let model = model(api, player: player)
         model.speak("A long reply.")
         #expect(!model.canHear)
-        await eventually { model.isSpeaking }
+        // `isSpeaking` is already true while the audio is on its way; wait until it plays.
+        await eventually { player.isPlaying }
         #expect(model.isSpeaking)
 
         // The app's own voice, loud in the microphone, then a pause.
@@ -116,7 +119,8 @@ struct HandsFreeTests {
         model.audio.cancelsEcho = true
         model.speak("A long reply.")
         #expect(model.canHear)
-        await eventually { model.isSpeaking }
+        // `isSpeaking` is already true while the audio is on its way; wait until it plays.
+        await eventually { player.isPlaying }
 
         feed(model.audio, Self.quiet, seconds: 0.5)
         feed(model.audio, Self.loud, seconds: 0.2)

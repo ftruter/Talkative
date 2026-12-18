@@ -2,11 +2,12 @@ import SwiftUI
 
 /// Live sound animation with the current audio route underneath.
 struct StatusPanel: View {
-    var audio: AudioMonitor
+    var model: AppModel
 
     var body: some View {
+        let audio = model.audio
         VStack(alignment: .leading, spacing: 12) {
-            SoundBars(spectrum: audio.spectrum, level: audio.level, isActive: audio.isRunning)
+            LiveSound(model: model)
                 .frame(height: Self.graphHeight)
             AudioRouteLabels(audio: audio)
             if let problem = audio.problem {
@@ -58,14 +59,69 @@ struct AudioRouteLabels: View {
     }
 }
 
-/// The sound animation: a row of thin bars, one per frequency band of the microphone input,
-/// each growing from the centre line and brightening with the strength of its band.
+/// The sound animation for whatever is being heard: the reply while one is playing, otherwise the
+/// microphone. While a reply is being spoken a button to stop it sits beside the animation.
+struct LiveSound: View {
+    var model: AppModel
+
+    var body: some View {
+        HStack(spacing: Self.spacing) {
+            if let spoken = model.speechSpectrum {
+                SoundBars(spectrum: spoken, level: spoken.max() ?? 0, isActive: true, source: .speech)
+            } else {
+                SoundBars(spectrum: model.audio.spectrum, level: model.audio.level, isActive: model.audio.isRunning)
+            }
+            if model.isSpeaking {
+                StopSpeakingButton(model: model)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: model.isSpeaking)
+    }
+
+    #if os(watchOS)
+    private static let spacing: CGFloat = 6
+    #else
+    private static let spacing: CGFloat = 16
+    #endif
+}
+
+/// Shows that a reply is being spoken, and stops it.
+struct StopSpeakingButton: View {
+    var model: AppModel
+
+    var body: some View {
+        Button("Stop speaking", systemImage: "speaker.slash.fill") {
+            model.stopSpeaking()
+        }
+        #if os(watchOS)
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.talkativePink)
+        #elseif os(tvOS)
+        .labelStyle(.titleAndIcon)
+        #else
+        .labelStyle(.titleAndIcon)
+        .buttonStyle(.bordered)
+        .tint(.talkativePink)
+        .keyboardShortcut(.cancelAction)
+        #endif
+    }
+}
+
+/// The sound animation: a row of thin bars, one per frequency band of the sound, each growing
+/// from the centre line and brightening with the strength of its band.
 struct SoundBars: View {
     /// Band strengths, lowest frequency first, each 0...1.
     var spectrum: [Float]
-    /// The overall input level, 0...1.
+    /// The overall level, 0...1.
     var level: Float
     var isActive: Bool
+    var source = Source.microphone
+
+    enum Source {
+        case microphone, speech
+    }
 
     /// Bars at rest, before listening starts.
     private static let restingScale: CGFloat = 0.5
@@ -95,14 +151,14 @@ struct SoundBars: View {
         .animation(.linear(duration: 0.06), value: spectrum)
         .animation(.easeOut(duration: 0.3), value: isActive)
         .accessibilityElement()
-        .accessibilityLabel("Mic input")
+        .accessibilityLabel(source == .speech ? "Speech output" : "Mic input")
         .accessibilityValue(isActive ? "\(Int(level * 100)) percent" : "Not listening")
     }
 }
 
 #if DEBUG
 #Preview {
-    StatusPanel(audio: AudioMonitor())
+    StatusPanel(model: .sample)
         .padding()
 }
 #endif

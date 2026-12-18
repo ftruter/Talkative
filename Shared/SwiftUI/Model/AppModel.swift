@@ -14,8 +14,14 @@ final class AppModel {
     }
     /// Voices fetched from each provider. Until a provider's list arrives its starter list is shown.
     private var catalog: [VoiceProvider: [Voice]] = [:]
-    /// True while a reply is being spoken.
-    private(set) var isSpeaking = false
+    /// The reply being spoken, counted from when its audio is asked for.
+    private var speechID: UUID?
+    /// True while a reply is being spoken or its audio is on the way.
+    var isSpeaking: Bool { speechID != nil }
+    /// The audio being heard split into frequency bands, as `AudioMonitor.spectrum` is for the
+    /// microphone. Nil unless a reply is playing.
+    private(set) var speechSpectrum: [Float]?
+    @ObservationIgnored private var smoothedSpeechBands = [Float](repeating: 0, count: Spectrum.bandCount)
     var llmProvider: LLMProvider = .claude
     /// The LLM providers offered in the controls and to the `select_provider` tool.
     var llmProviders = LLMProvider.usable
@@ -139,13 +145,13 @@ final class AppModel {
     /// only hear if its own voice is being removed from the microphone input; otherwise it would
     /// transcribe itself.
     var canHear: Bool {
-        !isResponding && !isTranscribing && (!speechInProgress || audio.cancelsEcho)
+        !isResponding && !isTranscribing && (!isSpeaking || audio.cancelsEcho)
     }
 
     /// The user has started to speak: a reply being fetched or spoken gives way, and what they
     /// say arrives through `hear` once they pause.
     func interrupt() {
-        guard speechInProgress else { return }
+        guard isSpeaking else { return }
         stopSpeaking()
     }
 
@@ -188,10 +194,6 @@ final class AppModel {
     @ObservationIgnored var speechPlayer: (any SpeechPlaying)?
     /// The reply being fetched or spoken, if any.
     @ObservationIgnored private(set) var speechTask: Task<Void, Never>?
-    /// True from asking for a reply's audio until it has finished playing.
-    @ObservationIgnored private var speechInProgress = false
-    /// Tells one spoken reply from the next, so a replaced one does not clear `speechInProgress`.
-    @ObservationIgnored private var speechCount = 0
 
     /// The voices the current voice provider offers.
     var voices: [Voice] { voices(for: voiceProvider) }
@@ -234,12 +236,12 @@ final class AppModel {
     func speak(_ text: String) {
         stopSpeaking()
         guard let speechPlayer, !text.isEmpty else { return }
-        speechCount += 1
-        let number = speechCount
+        let id = UUID()
         let provider = voiceProvider
-        speechInProgress = true
+        speechID = id
         speechTask = Task {
-            defer { if speechCount == number { speechInProgress = false } }
+            // A reply that was stopped or replaced has already been cleared away.
+            defer { if speechID == id { endSpeech() } }
             do {
                 // The starter voices are names only: the real list has the ids to ask for.
                 try await fetchVoices(for: provider)
@@ -256,21 +258,31 @@ final class AppModel {
                     playback = split.playback
                 }
                 try Task.checkCancellation()
-                isSpeaking = true
-                defer { isSpeaking = false }
-                try await speechPlayer.play(audio, rate: playback)
+                try await speechPlayer.play(audio, rate: playback) { [weak self] bands in
+                    guard let self, self.speechID == id else { return }
+                    self.speechSpectrum = Spectrum.levels(from: bands, smoothed: &self.smoothedSpeechBands)
+                }
             } catch is CancellationError {
             } catch {
+                // A request cut short by stopping fails in its own way; that is not worth a notice.
+                guard !Task.isCancelled else { return }
                 messages.append(Message(role: .notice, text: error.localizedDescription))
             }
         }
     }
 
+    /// Stops the reply being spoken, or about to be.
     func stopSpeaking() {
         speechTask?.cancel()
         speechTask = nil
-        speechInProgress = false
         speechPlayer?.stop()
+        endSpeech()
+    }
+
+    private func endSpeech() {
+        speechID = nil
+        speechSpectrum = nil
+        smoothedSpeechBands = [Float](repeating: 0, count: Spectrum.bandCount)
     }
 
     /// The conversation with `provider`.
