@@ -10,7 +10,7 @@ struct ConversationView: View {
             ContentUnavailableView(
                 "No conversation yet",
                 systemImage: "bubble.left.and.bubble.right",
-                description: Text("Type a message to start."))
+                description: Text("Tap Listen and speak, or type a message."))
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
