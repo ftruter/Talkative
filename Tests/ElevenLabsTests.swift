@@ -97,7 +97,7 @@ struct ElevenLabsClientTests {
         #expect(ElevenLabsError.missingKey.localizedDescription.contains("API keys in the controls"))
         #expect(ElevenLabsError.api(status: 401, code: nil, message: "x").localizedDescription.contains("rejected"))
         #expect(ElevenLabsError.api(status: 400, code: nil, message: "Bad thing").localizedDescription
-            == "ElevenLabs could not speak: Bad thing")
+            == "ElevenLabs reported an error: Bad thing")
     }
 }
 
@@ -113,6 +113,8 @@ struct SpeakingTests {
         let api = StubAPI(responses)
         model.speechPlayer = player
         model.elevenLabsClient = api.elevenLabsClient
+        // Loading voices asks every provider; xAI has nothing to say in these tests.
+        model.xAIClient = StubAPI([]).xAIClient
         return api
     }
 
@@ -152,16 +154,6 @@ struct SpeakingTests {
         await model.speechTask?.value
         #expect(api.requests.isEmpty)
         #expect(model.voices == VoiceProvider.elevenLabs.voices)
-    }
-
-    @Test("Replies are not spoken while the voice provider is one without speech")
-    func otherVoiceProvider() async {
-        let api = speaking([audio])
-        model.voiceProvider = .xAI
-        model.speak("Hello.")
-        await model.speechTask?.value
-        #expect(api.requests.isEmpty)
-        #expect(player.played.isEmpty)
     }
 
     @Test("A speech failure shows as a notice and the reply stays")

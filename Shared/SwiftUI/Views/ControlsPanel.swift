@@ -103,8 +103,8 @@ struct APIKeyRow: View {
             try model.setKey(key, for: provider)
             draft = ""
             failure = nil
-            // A new ElevenLabs key may belong to an account with different voices.
-            if provider == .elevenLabs { Task { await model.loadVoices() } }
+            // A new key may belong to an account with different voices.
+            if provider != .anthropic { Task { await model.loadVoices() } }
         } catch {
             failure = error.localizedDescription
         }
