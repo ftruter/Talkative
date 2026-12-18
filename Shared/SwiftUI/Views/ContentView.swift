@@ -29,6 +29,14 @@ struct ContentView: View {
         if isWide {
             HStack(spacing: 0) {
                 ControlsPanel(model: model)
+                    #if os(visionOS)
+                    // Keeps the first heading clear of the window's rounded corner.
+                    .padding(.top, 12)
+                    #elseif os(iOS)
+                    // Beside the conversation the form drops its trailing margin, leaving the
+                    // cards touching the divider.
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+                    #endif
                     .frame(width: Layout.controlsWidth)
                 Divider()
                 session
@@ -55,6 +63,13 @@ struct ContentView: View {
             LiveSound(model: model)
                 .frame(height: 26)
                 .padding(.horizontal, 4)
+            // The watch has no status panel, so say here why listening could not start.
+            if let problem = model.audio.problem {
+                Text(problem)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 4)
+            }
             #else
             StatusPanel(model: model)
                 .padding([.horizontal, .top])
@@ -103,6 +118,9 @@ struct ContentView: View {
 private enum Layout {
     #if os(tvOS)
     static let controlsWidth: CGFloat = 760
+    #elseif os(macOS)
+    // Wide enough for the longest language name in its menu.
+    static let controlsWidth: CGFloat = 380
     #else
     static let controlsWidth: CGFloat = 340
     #endif

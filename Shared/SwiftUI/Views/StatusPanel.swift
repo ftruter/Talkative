@@ -33,18 +33,29 @@ struct AudioRouteLabels: View {
 
     var body: some View {
         Group {
-            LabeledContent {
-                Text(audio.micSource ?? "None")
-            } label: {
-                Label("Mic source", systemImage: "mic")
-            }
-            LabeledContent {
-                Text(audio.speakerOutput ?? "None")
-            } label: {
-                Label("Speaker output", systemImage: "speaker.wave.2")
-            }
+            row("Mic source", systemImage: "mic", value: audio.micSource)
+            row("Speaker output", systemImage: "speaker.wave.2", value: audio.speakerOutput)
         }
         .font(.callout)
+    }
+
+    @ViewBuilder
+    private func row(_ title: LocalizedStringKey, systemImage: String, value: String?) -> some View {
+        #if os(watchOS)
+        // Side by side, the watch breaks both the label and the device name mid-word.
+        VStack(alignment: .leading, spacing: 2) {
+            Label(title, systemImage: systemImage)
+            Text(value ?? "None")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        #else
+        LabeledContent {
+            Text(value ?? "None")
+        } label: {
+            Label(title, systemImage: systemImage)
+        }
+        #endif
     }
 }
 

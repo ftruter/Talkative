@@ -11,9 +11,9 @@ enum XAIError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey:
-            "No xAI API key. Add one to .secrets.json and rebuild."
+            "No xAI API key. Enter one under API keys in the controls."
         case .api(status: 401, _), .api(status: 403, _):
-            "The xAI API key was rejected. Keys are short-lived: update .secrets.json and rebuild."
+            "The xAI API key was rejected. Keys are short-lived: enter a new one under API keys in the controls."
         case .api(_, let message):
             "xAI reported an error: \(message)"
         case .invalidResponse:

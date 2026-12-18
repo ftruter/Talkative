@@ -193,7 +193,6 @@
 				D2E34F1B4FEFDBCB4BE65C09 /* Sources */,
 				E989F01D9483AF6BC4854B4E /* Frameworks */,
 				76032AD7CA817AD46D77A00B /* Resources */,
-				A0DA7B58AA9206AAB3EE9F53 /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -216,7 +215,6 @@
 				4A714FBF7753783204B8D768 /* Sources */,
 				9D4FCD832D75DDF10F852CBB /* Frameworks */,
 				FB4FD7E22671C3DD9BD8AEC0 /* Resources */,
-				76F7A8B92CFE8C51CF0D555C /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -239,7 +237,6 @@
 				3E7ECD9E3A75368C35A26664 /* Sources */,
 				CFF2064D948A3B2B63C68CE9 /* Frameworks */,
 				AB27E625A8C463EA3960D0DF /* Resources */,
-				F315EFF12EB927CFD690DA0E /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -261,7 +258,6 @@
 				EB01FACC4B2095DAD201FB45 /* Sources */,
 				3A8355C0139DE53A5DA2787C /* Frameworks */,
 				8FC58F0A183597143F137372 /* Resources */,
-				CD9D07739E02BD7560F4AC7B /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -284,7 +280,6 @@
 				84D8B5A14CDE2542C46910C0 /* Sources */,
 				3A85F14E9AB97AB5A2727C5C /* Frameworks */,
 				6512E468ECDBFAADCF0D4F48 /* Resources */,
-				7A9524DC70589A7A46186A7D /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -307,7 +302,6 @@
 				83374284C25F13C8086F3509 /* Sources */,
 				C122ADD0B9BF81BDC90AB5F2 /* Frameworks */,
 				58470538DC58F81BBB317ACC /* Resources */,
-				F1E996C4C9E731BA4997053E /* Bundle API Keys */,
 			);
 			buildRules = (
 			);
@@ -454,129 +448,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		76F7A8B92CFE8C51CF0D555C /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-		7A9524DC70589A7A46186A7D /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-		A0DA7B58AA9206AAB3EE9F53 /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-		CD9D07739E02BD7560F4AC7B /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-		F1E996C4C9E731BA4997053E /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-		F315EFF12EB927CFD690DA0E /* Bundle API Keys */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Bundle API Keys";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Secrets.json",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Copies API keys into the app (see API keys in README). Without the file the app builds, but cannot reach the providers.\nrm -f \"$SCRIPT_OUTPUT_FILE_0\"\nif [ -f \"$SRCROOT/.secrets.json\" ]; then\n  mkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\n  cp \"$SRCROOT/.secrets.json\" \"$SCRIPT_OUTPUT_FILE_0\"\nelse\n  echo \"warning: .secrets.json not found; building without API keys\"\nfi\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3E7ECD9E3A75368C35A26664 /* Sources */ = {

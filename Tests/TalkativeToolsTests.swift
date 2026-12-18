@@ -104,6 +104,7 @@ struct TalkativeToolsTests {
 
     @Test("Selecting an LLM provider", arguments: zip(["Siri", "claude", "xAI"], [LLMProvider.siri, .claude, .xAI]))
     func selectLLMProvider(name: String, expected: LLMProvider) throws {
+        model.llmProviders = LLMProvider.allCases
         model.llmProvider = expected == .claude ? .siri : .claude
         _ = try tools.call("select_provider", arguments: ["kind": "llm", "provider": .string(name)])
         #expect(model.llmProvider == expected)
@@ -111,8 +112,17 @@ struct TalkativeToolsTests {
 
     @Test("An unknown provider is refused and names the choices")
     func unknownProvider() {
+        model.llmProviders = LLMProvider.allCases
         let text = message { try tools.call("select_provider", arguments: ["kind": "llm", "provider": "GPT"]) }
         #expect(text == "\"GPT\" is not available. Choose Claude, Siri, or xAI.")
+        #expect(model.llmProvider == .claude)
+    }
+
+    @Test("A provider that cannot work on this device is refused and not named as a choice")
+    func unusableProvider() {
+        model.llmProviders = [.claude, .xAI]
+        let text = message { try tools.call("select_provider", arguments: ["kind": "llm", "provider": "Siri"]) }
+        #expect(text == "\"Siri\" is not available. Choose Claude or xAI.")
         #expect(model.llmProvider == .claude)
     }
 
