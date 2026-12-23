@@ -38,12 +38,23 @@ Scrolling conversation
 
 ## MCP tools
 
+Tools that act on the app:
+
 - Average noise level (specify number of seconds to average over, max: 3600 or length of conversation of less than 3600)
 - Average signal to noise level (specify number of seconds to average over, max: 3600 or length of conversation of less than 3600)
 - Select a different provider (specify voice or LLM, specify new provider)
 - Select a different voice
 - List available voices
 - Select a different voice speed
+
+Tools that look outside the app:
+
+- Current date and time, from the device's clock, in the device's time zone or a named one
+- The device's location, to about a kilometre and with the town and country where known. The system asks for permission the first time; the assistant is told to ask for the location only when a question needs it
+- Current weather and a three-day outlook, from [Open-Meteo](https://open-meteo.com), for where the device is, a named place, or coordinates, in the units of the device's region
+- A short feed of news headlines from Google News, in the device's language and region: the top stories, or stories on a topic, each with its publisher and age
+
+The assistant has no other way of knowing the date, the place, the weather or the news, and is told so. When a tool cannot answer, because location is turned off, say, or a service is down, the tool reports the failure and the assistant is told to say it could not find out rather than guess. Tools never return estimates or remembered values.
 
 These tools are available only to the LLM providers inside the app. The app does not listen for outside MCP clients: it opens no port and has no MCP transport, by design.
 
@@ -59,7 +70,9 @@ A Mac build that is not signed with a development team cannot use iCloud Keychai
 
 While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is waiting for the LLM, so one thing is answered at a time.
 
-A conversation can run without touching the screen: turn Listen on once, then speak, pause, and hear the reply. To cut a reply short, talk over it; the reply stops and what you said is sent once you pause. This relies on the system's echo cancellation, which removes the app's own voice from the microphone input so that it does not answer itself. Where echo cancellation cannot be turned on, the app instead stops taking in speech until the reply has finished, and a reply cannot be interrupted by voice.
+A conversation can run without touching the screen: turn Listen on once, then speak, pause, and hear the reply. To cut a reply short, talk over it: the reply pauses as soon as you seem to be speaking, and once you pause, what you said is transcribed and sent, and the reply stops for good. If what the microphone caught turns out not to be speech, a cough or a door, or is an echo of the reply itself, the reply carries on from where it paused and nothing is sent. This relies on the system's echo cancellation, which removes most of the app's own voice from the microphone input so that it does not answer itself. Where echo cancellation cannot be turned on, the app instead stops taking in speech until the reply has finished, and a reply cannot be interrupted by voice.
+
+A message in the conversation can be copied: touch and hold it (on the Mac, secondary-click it) and choose Copy.
 
 Replies are spoken by the selected voice provider, ElevenLabs or xAI, in the voice selected in the controls. Each provider's voice list is fetched with its key: ElevenLabs lists the voices of the account the key belongs to, xAI its built-in voices. The providers only produce a limited range of speeds themselves (ElevenLabs 0.7 to 1.2, xAI 0.7 to 1.5); the rest of the 0.5 to 2.0 range is made up by playing the audio faster or slower.
 

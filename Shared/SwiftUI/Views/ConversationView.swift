@@ -1,4 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 /// The scrolling conversation, which follows the newest message.
 struct ConversationView: View {
@@ -83,6 +88,7 @@ private struct MessageBubble: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
+                .copyable(message.text)
         } else {
             bubble
         }
@@ -100,11 +106,39 @@ private struct MessageBubble: View {
                 .background(
                     isUser ? AnyShapeStyle(LinearGradient.talkative) : AnyShapeStyle(.quaternary),
                     in: RoundedRectangle(cornerRadius: 18))
+                .copyable(message.text)
         }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
         .padding(isUser ? .leading : .trailing, Self.inset)
         #if os(tvOS)
         .focusable()  // lets the remote scroll through the conversation
+        #endif
+    }
+}
+
+extension View {
+    /// Offers a menu with "Copy" on a long press (a secondary click on the Mac), which puts `text`
+    /// on the clipboard. Apple TV and Apple Watch have no clipboard, so there the view is left as it is.
+    @ViewBuilder
+    func copyable(_ text: String) -> some View {
+        #if os(iOS) || os(visionOS) || os(macOS)
+        contextMenu {
+            Button("Copy", systemImage: "document.on.document") { Clipboard.copy(text) }
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+/// The system clipboard, on the platforms that have one.
+enum Clipboard {
+    static func copy(_ text: String) {
+        #if os(iOS) || os(visionOS)
+        UIPasteboard.general.string = text
+        #elseif os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
         #endif
     }
 }

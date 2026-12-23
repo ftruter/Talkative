@@ -9,7 +9,11 @@ enum AudioRoute {
         #else
         let options: AVAudioSession.CategoryOptions = []
         #endif
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: options)
+        // Setting the category again, even to the same thing, can make the system rebuild the
+        // audio route and stop whatever is playing. So only set it when it is something else.
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .playAndRecord || !session.categoryOptions.isSuperset(of: options) else { return }
+        try? session.setCategory(.playAndRecord, mode: .default, options: options)
     }
 
     static func activate() throws {

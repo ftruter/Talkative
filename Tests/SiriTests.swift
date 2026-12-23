@@ -96,7 +96,7 @@ struct SiriToolTests {
     private func tool(_ name: String) throws -> SiriTool {
         let server = model.mcp
         let definition = try #require(server.tools.first { $0.name == name })
-        return try SiriTool(definition) { server.callTool(name, arguments: $0) }
+        return try SiriTool(definition) { await server.callTool(name, arguments: $0) }
     }
 
     @Test("Every tool's schema converts to the form Apple's models need")

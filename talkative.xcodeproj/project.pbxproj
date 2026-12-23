@@ -520,6 +520,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -550,6 +551,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -605,6 +607,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -637,6 +640,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -699,6 +703,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -729,6 +734,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -758,6 +764,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -787,6 +794,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -816,6 +824,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -864,6 +873,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -891,6 +901,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -939,6 +950,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Talkative;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Talkative tells the assistant where you are, only when you ask it something that needs your location.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talkative listens to your voice to test speech-to-text.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Talkative transcribes your speech to test speech-to-text providers.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

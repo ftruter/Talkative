@@ -13,6 +13,11 @@ protocol SpeechPlaying: AnyObject {
     func play(
         _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
     ) async throws
+    /// Holds the speech where it is, keeping what has not been heard yet. Audio that arrives
+    /// meanwhile waits too.
+    func pause()
+    /// Carries on from where `pause` held the speech.
+    func resume()
     func stop()
 }
 
@@ -45,11 +50,16 @@ final class SpeechPlayer: SpeechPlaying {
     #if !os(watchOS)
     private let speed = AVAudioUnitTimePitch()
     #endif
-    private var isWired = false
+    private var isAttached = false
+    /// True when the nodes must be connected again before playing: at first, and whenever the
+    /// system has changed the output under the engine.
+    private var needsWiring = true
     /// Resumed when the audio being played has been heard to its end, or stopped.
     private var finished: CheckedContinuation<Void, Never>?
     /// Tells one `play` from the next, so a late report about an earlier one is ignored.
     private var playing = 0
+    /// True from `pause` until `resume` or `stop`. Nothing is heard meanwhile, however much is queued.
+    private var isPaused = false
     /// What has been queued of the audio being played, for the sound animation.
     private var waveform = SpeechWaveform(sampleRate: SpeechFormat.sampleRate)
     private var metering: Task<Void, Never>?
@@ -64,7 +74,7 @@ final class SpeechPlayer: SpeechPlaying {
     func play(
         _ audio: LLMTransport.Body, format: SpeechFormat, rate: Double, meter: @escaping @MainActor ([Float]) -> Void
     ) async throws {
-        stop()
+        discard()
         // On the Mac these do nothing; elsewhere they route playback past the silent switch and
         // alongside the microphone.
         AudioRoute.prepare()
@@ -75,7 +85,17 @@ final class SpeechPlayer: SpeechPlaying {
         waveform = SpeechWaveform(sampleRate: SpeechFormat.sampleRate)
         metering = Task { [weak self] in
             while !Task.isCancelled, let self, current == self.playing {
-                if let time = self.playbackTime { meter(self.waveform.bands(at: time)) }
+                // The system can stop the engine without a word, on a phone call say. Nothing
+                // queued would ever be heard, so give up on it as if the output had changed.
+                guard self.engine.isRunning else {
+                    self.outputChanged()
+                    break
+                }
+                if self.isPaused {
+                    meter([Float](repeating: 0, count: Spectrum.bandCount))
+                } else if let time = self.playbackTime {
+                    meter(self.waveform.bands(at: time))
+                }
                 try? await Task.sleep(for: Self.meterInterval)
             }
         }
@@ -122,7 +142,26 @@ final class SpeechPlayer: SpeechPlaying {
         Self.schedule(samples, on: node)
     }
 
+    func pause() {
+        guard !isPaused else { return }
+        isPaused = true
+        if engine.isRunning { node.pause() }
+    }
+
+    func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        // Nothing can be playing unless the engine runs; `start` will begin the next clip.
+        if engine.isRunning { try? startNode() }
+    }
+
     func stop() {
+        isPaused = false
+        discard()
+    }
+
+    /// Drops whatever is queued and ends the `play` in progress, leaving a pause as it is.
+    private func discard() {
         playing += 1
         metering?.cancel()
         metering = nil
@@ -135,25 +174,42 @@ final class SpeechPlayer: SpeechPlaying {
         finished = nil
     }
 
+    /// The system has changed the output under the engine, say to headphones or to another
+    /// sample rate, and stopped it. Gives up on what was playing rather than wait for audio that
+    /// will never be heard; the next `play` connects the nodes afresh and starts the engine again.
+    func outputChanged() {
+        stop()
+        // The engine may not have caught up with having been stopped. Make sure of it, so the
+        // next `play` does not take it to be running.
+        engine.stop()
+        needsWiring = true
+    }
+
     private func start(rate: Double) throws {
-        if !isWired {
-            isWired = true
+        if !isAttached {
+            isAttached = true
             engine.attach(node)
-            #if os(watchOS)
-            engine.connect(node, to: engine.mainMixerNode, format: Self.format)
-            #else
+            #if !os(watchOS)
             engine.attach(speed)
-            engine.connect(node, to: speed, format: Self.format)
-            engine.connect(speed, to: engine.mainMixerNode, format: Self.format)
             #endif
-            // The engine stops when the output changes, say to headphones. Give up on what was
-            // playing rather than wait for audio that will never be heard; the next `play`
-            // starts the engine again.
             NotificationCenter.default.addObserver(
                 forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
             ) { [weak self] _ in
-                Task { @MainActor in self?.stop() }
+                Task { @MainActor in self?.outputChanged() }
             }
+        }
+        if needsWiring {
+            // Connections made for the old output play silence into the new one, the mixer's
+            // to the output above all: that one follows the hardware's format.
+            let mixer = engine.mainMixerNode
+            #if os(watchOS)
+            try connect(node, to: mixer, format: Self.format)
+            #else
+            try connect(node, to: speed, format: Self.format)
+            try connect(speed, to: mixer, format: Self.format)
+            #endif
+            try connect(mixer, to: engine.outputNode, format: nil)
+            needsWiring = false
         }
         #if !os(watchOS)
         // Apple Watch has no audio unit that changes speed without changing pitch, so there
@@ -164,7 +220,27 @@ final class SpeechPlayer: SpeechPlaying {
             engine.prepare()
             try engine.start()
         }
-        node.play()
+        // A clip that arrives during a pause is queued and starts when the pause ends.
+        if !isPaused { try startNode() }
+    }
+
+    /// Starts the player node, or carries on after a pause. The engine must be running.
+    private func startNode() throws {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *) {
+            try node.playAudio()
+        } else {
+            node.play()
+        }
+    }
+
+    /// Connects one node's output to the next node's input. Systems from version 27 on say when
+    /// that cannot be done; earlier ones fail silently.
+    private func connect(_ source: AVAudioNode, to destination: AVAudioNode, format: AVAudioFormat?) throws {
+        if #available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *) {
+            try engine.connectNode(source, to: destination, format: format)
+        } else {
+            engine.connect(source, to: destination, format: format)
+        }
     }
 
     /// Queues samples to play after those already queued. Called from a nonisolated context

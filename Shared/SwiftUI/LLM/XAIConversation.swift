@@ -45,7 +45,9 @@ final class XAIConversation: LLMConversation {
                     if reply.trimmed.isEmpty, response["status"] == "incomplete" { throw XAIError.incomplete }
                     return reply.trimmed
                 }
-                history += calls.map(runTool)
+                for call in calls {
+                    history.append(await runTool(call))
+                }
             }
             throw XAIError.tooManyToolRounds
         } catch {
@@ -54,12 +56,12 @@ final class XAIConversation: LLMConversation {
         }
     }
 
-    private func runTool(_ call: JSONValue) -> JSONValue {
+    private func runTool(_ call: JSONValue) async -> JSONValue {
         // Arguments arrive as JSON text. Unreadable text becomes no arguments, which the tool
         // then rejects with a message the model can act on.
         let arguments = (call["arguments"]?.stringValue)
             .flatMap { try? JSONDecoder().decode(JSONValue.self, from: Data($0.utf8)) } ?? [:]
-        let outcome = tools.callTool(call["name"]?.stringValue ?? "", arguments: arguments)
+        let outcome = await tools.callTool(call["name"]?.stringValue ?? "", arguments: arguments)
         var text = (outcome["content"]?.arrayValue ?? []).compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
         if outcome["isError"] == true { text = "Error: " + text }
         return ["type": "function_call_output", "call_id": call["call_id"] ?? "", "output": .string(text)]

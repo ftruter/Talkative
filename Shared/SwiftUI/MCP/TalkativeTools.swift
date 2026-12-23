@@ -12,10 +12,21 @@ struct ToolError: Error, Equatable {
     var message: String
 }
 
-/// The tools listed under "MCP tools" in README.md, acting on the app's model.
+/// A set of tools the MCP server offers. Each toolbox owns the names it defines.
 @MainActor
-struct TalkativeTools {
+protocol Toolbox {
+    var definitions: [MCPTool] { get }
+    /// Runs the named tool and returns its structured result, or throws a `ToolError` that the
+    /// model can read. Anything else thrown is reported by its description.
+    func call(_ name: String, arguments: JSONValue) async throws -> JSONValue
+}
+
+/// The tools that read and change the app itself, listed first under "MCP tools" in README.md.
+@MainActor
+struct TalkativeTools: Toolbox {
     let model: AppModel
+
+    var definitions: [MCPTool] { Self.definitions }
 
     static let definitions: [MCPTool] = [
         MCPTool(

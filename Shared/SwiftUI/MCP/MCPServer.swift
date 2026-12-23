@@ -12,19 +12,28 @@ import Foundation
 final class MCPServer {
     static let protocolVersion = "2025-06-18"
 
-    private let toolbox: TalkativeTools
+    private let toolboxes: [any Toolbox]
 
-    init(model: AppModel) {
-        toolbox = TalkativeTools(model: model)
+    /// The server the app runs: the tools that act on the app, and those that look at the world
+    /// outside it.
+    convenience init(model: AppModel) {
+        self.init(toolboxes: [TalkativeTools(model: model), WorldTools()])
     }
 
-    var tools: [MCPTool] { TalkativeTools.definitions }
+    init(toolboxes: [any Toolbox]) {
+        self.toolboxes = toolboxes
+    }
+
+    var tools: [MCPTool] { toolboxes.flatMap(\.definitions) }
 
     /// The `tools/call` result for one call: the outcome as text and structured JSON, or an error
-    /// the model can read.
-    func callTool(_ name: String, arguments: JSONValue) -> JSONValue {
+    /// the model can read. A tool that fails says so; it never returns a made-up result.
+    func callTool(_ name: String, arguments: JSONValue) async -> JSONValue {
         do {
-            let result = try toolbox.call(name, arguments: arguments)
+            guard let toolbox = toolboxes.first(where: { $0.definitions.contains { $0.name == name } }) else {
+                throw ToolError(message: "Unknown tool: \(name)")
+            }
+            let result = try await toolbox.call(name, arguments: arguments)
             return [
                 "content": [["type": "text", "text": .string(result.jsonText)]],
                 "structuredContent": result,
@@ -37,14 +46,14 @@ final class MCPServer {
     }
 
     /// Handles one JSON-RPC message. Returns nil for notifications, which get no reply.
-    func handle(_ message: Data) -> Data? {
+    func handle(_ message: Data) async -> Data? {
         guard let request = try? JSONDecoder().decode(JSONValue.self, from: message) else {
             return encode(failure(id: .null, code: -32700, message: "Parse error"))
         }
-        return handle(request).map(encode)
+        return await handle(request).map(encode)
     }
 
-    func handle(_ request: JSONValue) -> JSONValue? {
+    func handle(_ request: JSONValue) async -> JSONValue? {
         guard request["jsonrpc"] == "2.0", let method = request["method"]?.stringValue else {
             return failure(id: request["id"] ?? .null, code: -32600, message: "Invalid request")
         }
@@ -77,7 +86,7 @@ final class MCPServer {
             guard tools.contains(where: { $0.name == name }) else {
                 return failure(id: id, code: -32602, message: "Unknown tool: \(name)")
             }
-            return success(id: id, callTool(name, arguments: params["arguments"] ?? [:]))
+            return success(id: id, await callTool(name, arguments: params["arguments"] ?? [:]))
 
         default:
             return failure(id: id, code: -32601, message: "Method not found: \(method)")

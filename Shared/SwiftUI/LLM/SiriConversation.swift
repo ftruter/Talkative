@@ -80,7 +80,9 @@ final class SiriConversation: LLMConversation {
         replies may be from another assistant whose tool calls you cannot see; do not copy them. \
         An earlier user message may end with a bracketed app note naming the assistant that \
         answered it. Unless the note names Siri, that answer came from that other assistant and \
-        not from you. Never say or write such a note.
+        not from you. Never say or write such a note. For the date or time, where the user is, \
+        the weather or the news, call the matching tool and say only what it returned; if it \
+        failed, say you could not find out, and never guess.
         """
 
     private let tools: [SiriTool]
@@ -94,7 +96,7 @@ final class SiriConversation: LLMConversation {
         tools = try server.tools.map { [queue] tool in
             try SiriTool(tool) { arguments in
                 await queue.run(SiriToolQueue.Call(name: tool.name, arguments: arguments)) {
-                    server.callTool(tool.name, arguments: arguments)
+                    await server.callTool(tool.name, arguments: arguments)
                 }
             }
         }
@@ -238,27 +240,28 @@ final class SiriConversation: LLMConversation {
 
     // MARK: Errors
 
-    // Systems before version 27 report failures as `GenerationError`; later ones use
-    // `LanguageModelError`.
+    // Systems from version 27 on report failures as `LanguageModelError`. Version 26 has only
+    // the `GenerationError` it replaced.
 
     private static func isContextOverflow(_ error: any Error) -> Bool {
-        if case LanguageModelSession.GenerationError.exceededContextWindowSize = error { return true }
-        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *), case LanguageModelError.contextSizeExceeded = error {
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) {
+            if case LanguageModelError.contextSizeExceeded = error { return true }
+        } else if case LanguageModelSession.GenerationError.exceededContextWindowSize = error {
             return true
         }
         return false
     }
 
     private static func describe(_ error: any Error) -> SiriError {
-        switch error {
-        case LanguageModelSession.GenerationError.guardrailViolation, LanguageModelSession.GenerationError.refusal:
-            return .declined
-        case LanguageModelSession.GenerationError.rateLimited:
-            return .rateLimited
-        default:
-            break
-        }
-        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *), let error = error as? LanguageModelError {
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) {
+            if let error = error as? LanguageModelError {
+                switch error {
+                case .guardrailViolation, .refusal: return .declined
+                case .rateLimited: return .rateLimited
+                default: break
+                }
+            }
+        } else if let error = error as? LanguageModelSession.GenerationError {
             switch error {
             case .guardrailViolation, .refusal: return .declined
             case .rateLimited: return .rateLimited
@@ -379,7 +382,7 @@ final class SiriToolQueue {
 
     /// Runs `body` once every call issued before `call` in the same turn has finished.
     /// A call that is not part of the latest batch runs straight away.
-    func run<Result>(_ call: Call, _ body: () -> Result) async -> Result {
+    func run<Result>(_ call: Call, _ body: () async -> Result) async -> Result {
         if let latest = latestBatch(), latest.id != batch?.id {
             batch = latest
             progress = Array(repeating: .expected, count: latest.calls.count)
@@ -388,8 +391,9 @@ final class SiriToolQueue {
         guard let batch, let place = batch.calls.indices.first(where: {
             progress[$0] == .expected && batch.calls[$0] == call
         }) else {
+            let result = await body()
             finished += 1
-            return body()
+            return result
         }
         progress[place] = .started
 
@@ -398,7 +402,7 @@ final class SiriToolQueue {
               ContinuousClock.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(2))
         }
-        let result = body()
+        let result = await body()
         finished += 1
         if self.batch?.id == batch.id { progress[place] = .finished }
         return result

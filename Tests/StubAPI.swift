@@ -127,6 +127,8 @@ final class StubPlayer: SpeechPlaying {
     private(set) var played: [(audio: Data, rate: Double)] = []
     private(set) var formats: [SpeechFormat] = []
     private(set) var stops = 0
+    private(set) var pauses = 0
+    private(set) var resumes = 0
     var failure: (any Error)?
     /// Band strengths reported once playback starts.
     var bands: [Float]?
@@ -142,6 +144,10 @@ final class StubPlayer: SpeechPlaying {
         if let bands { meter(bands) }
         await whilePlaying?()
     }
+
+    func pause() { pauses += 1 }
+
+    func resume() { resumes += 1 }
 
     func stop() { stops += 1 }
 }

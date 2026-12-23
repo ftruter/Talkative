@@ -62,6 +62,7 @@ final class AppModel {
             Task { await self?.hear(utterance) }
         }
         audio.onSpeechStart = { [weak self] in self?.interrupt() }
+        audio.onSpeechAbandoned = { [weak self] in self?.resumeSpeaking() }
         #if DEBUG
         // Launch with `-sampleConversation YES` to see the conversation populated.
         if UserDefaults.standard.bool(forKey: "sampleConversation") {
@@ -197,17 +198,34 @@ final class AppModel {
         !isResponding && !isTranscribing && (!isSpeaking || audio.cancelsEcho)
     }
 
-    /// The user has started to speak: a reply being fetched or spoken gives way, and what they
-    /// say arrives through `hear` once they pause.
+    /// True while a spoken reply is held because the user seems to be speaking over it. It
+    /// carries on if what was heard turns out not to be them, and stops if it was.
+    private(set) var isSpeechPaused = false
+
+    /// The user seems to have started to speak over a reply. The reply is held, not stopped: a
+    /// cough, a door or an echo of the reply itself sounds much the same at this point. What
+    /// decides it is `hear`, once they pause and what they said has been transcribed.
     func interrupt() {
-        guard isSpeaking else { return }
-        stopSpeaking()
+        guard isSpeaking, !isSpeechPaused else { return }
+        isSpeechPaused = true
+        speechPlayer?.pause()
+    }
+
+    /// Lets a held reply carry on: the sound was not the user interjecting.
+    func resumeSpeaking() {
+        guard isSpeechPaused else { return }
+        isSpeechPaused = false
+        speechPlayer?.resume()
     }
 
     /// Transcribes what the user said with the selected voice provider, in the selected language,
-    /// and sends it to the LLM.
+    /// and sends it to the LLM. A reply held by `interrupt` carries on unless this turns out to
+    /// be recognisable speech from the user.
     func hear(_ utterance: Utterance) async {
-        guard canHear else { return }
+        guard canHear else {
+            resumeSpeaking()
+            return
+        }
         isTranscribing = true
         let text: String
         do {
@@ -220,11 +238,32 @@ final class AppModel {
         } catch {
             isTranscribing = false
             messages.append(Message(role: .notice, text: error.localizedDescription))
+            resumeSpeaking()
             return
         }
         isTranscribing = false
-        // Noise that held no words comes back empty, and `send` ignores it.
+        // Noise that held no words comes back empty. While a reply is being spoken, the
+        // microphone may also catch what echo cancellation let through of the reply itself.
+        guard Self.isSpeech(text), !(isSpeaking && Self.isEcho(text, of: spokenText)) else {
+            resumeSpeaking()
+            return
+        }
         await send(text)
+    }
+
+    /// Whether a transcription holds any words.
+    static func isSpeech(_ text: String) -> Bool {
+        text.contains { $0.isLetter || $0.isNumber }
+    }
+
+    /// Whether `text` is a stretch of `reply`, ignoring case and punctuation, as a transcription
+    /// of the app's own voice would be.
+    static func isEcho(_ text: String, of reply: String) -> Bool {
+        func words(_ text: String) -> String {
+            text.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+        }
+        let heard = words(text)
+        return !heard.isEmpty && words(reply).contains(heard)
     }
 
     private func xAI() throws -> XAIClient {
@@ -247,6 +286,8 @@ final class AppModel {
     @ObservationIgnored private var sentenceFeed: AsyncStream<String>.Continuation?
     /// What `speechID` becomes when the first sentence of the reply being awaited is sent off.
     @ObservationIgnored private var awaitedSpeechID: UUID?
+    /// The sentences of the reply being spoken, for telling an echo of it from the user.
+    @ObservationIgnored private var spokenText = ""
 
     /// The voices the current voice provider offers.
     var voices: [Voice] { voices(for: voiceProvider) }
@@ -301,6 +342,7 @@ final class AppModel {
         guard let speechPlayer else { return }
         let id = UUID()
         awaitedSpeechID = id
+        spokenText = ""
         let (sentences, feed) = AsyncStream<String>.makeStream()
         sentenceFeed = feed
         speechTask = Task {
@@ -317,6 +359,7 @@ final class AppModel {
             speechID = awaitedSpeechID
             self.awaitedSpeechID = nil
         }
+        spokenText += " " + sentence
         sentenceFeed.yield(sentence)
     }
 
@@ -391,6 +434,7 @@ final class AppModel {
         sentenceFeed?.finish()
         sentenceFeed = nil
         awaitedSpeechID = nil
+        isSpeechPaused = false
         speechTask?.cancel()
         speechTask = nil
         speechPlayer?.stop()

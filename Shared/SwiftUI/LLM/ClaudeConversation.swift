@@ -48,7 +48,10 @@ final class ClaudeConversation: LLMConversation {
 
                 guard stopReason == "tool_use" else { return reply.trimmed }
                 // Every tool call in the turn is answered in one user message.
-                let results = content.filter { $0["type"] == "tool_use" }.map(runTool)
+                var results: [JSONValue] = []
+                for call in content where call["type"] == "tool_use" {
+                    results.append(await runTool(call))
+                }
                 history.append(["role": "user", "content": .array(results)])
             }
             throw ClaudeError.tooManyToolRounds
@@ -69,8 +72,8 @@ final class ClaudeConversation: LLMConversation {
             .map(\.element)
     }
 
-    private func runTool(_ call: JSONValue) -> JSONValue {
-        let outcome = tools.callTool(call["name"]?.stringValue ?? "", arguments: call["input"] ?? [:])
+    private func runTool(_ call: JSONValue) async -> JSONValue {
+        let outcome = await tools.callTool(call["name"]?.stringValue ?? "", arguments: call["input"] ?? [:])
         var text = ""
         if case .array(let blocks)? = outcome["content"] {
             text = blocks.compactMap { $0["text"]?.stringValue }.joined(separator: "\n")
