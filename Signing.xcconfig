@@ -14,12 +14,17 @@ BUNDLE_ID_PREFIX = com.trudojo
 
 // The six apps keep API keys in one Keychain access group so that iCloud Keychain can carry a key
 // between them (Targets/Talkative.entitlements). The group belongs to a team, so a Mac build
-// without one stays as it was: signed to run locally, with no entitlements, keys kept on the Mac.
+// without one is signed ad hoc, to run locally, and keeps its keys on the Mac.
 // (The other platforms' simulator builds take the entitlement without a team.)
+//
+// The Mac app runs under the Hardened Runtime, so either way it must declare the microphone and
+// location in its entitlements or macOS refuses them, whatever Privacy & Security says. The Mac
+// therefore has its own entitlements files, under Targets/Mac, with or without the Keychain group.
 MAC_SIGN_IDENTITY = $(MAC_SIGN_IDENTITY_$(DEVELOPMENT_TEAM):default=Apple Development)
 MAC_SIGN_IDENTITY_ = -
 MAC_ENTITLEMENTS = $(MAC_ENTITLEMENTS_$(MAC_SIGN_IDENTITY:identifier))
-MAC_ENTITLEMENTS_Apple_Development = Targets/Talkative.entitlements
+MAC_ENTITLEMENTS_Apple_Development = Targets/Mac/Talkative.entitlements
+MAC_ENTITLEMENTS__ = Targets/Mac/Unsigned.entitlements
 
 // Overrides the values above when present.
 #include? ".local.xcconfig"

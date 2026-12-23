@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Mac app runs under the Hardened Runtime, which keeps the microphone and the user's
+	     location out of reach unless the app declares them here. Without these, macOS denies the
+	     microphone even after the user has allowed Talkative in Privacy & Security. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
+	<!-- The one Keychain group all six apps store API keys in, so that iCloud Keychain can carry a
+	     key between them (see README, "API keys"). The same group as Targets/Talkative.entitlements. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).talkative</string>
+	</array>
+</dict>
+</plist>

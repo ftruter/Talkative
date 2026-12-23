@@ -68,6 +68,8 @@ This needs iCloud Keychain turned on (Settings, your name, iCloud, Passwords & K
 
 A Mac build that is not signed with a development team cannot use iCloud Keychain. It keeps its keys on that Mac only, and macOS asks for permission to read them again after each rebuild. Sign the build (see Signing) to avoid both.
 
+The Mac app runs under the Hardened Runtime, which lets it use the microphone and the user's location only because its entitlements (in `Targets/Mac`) say so. Without them macOS would refuse both silently, even with Talkative switched on under Privacy & Security, and the app would report that microphone access is turned off.
+
 While Listen is on, the app waits for you to speak and pause, transcribes what you said in the selected STT language, and sends it to the LLM. The voice provider does the transcribing: ElevenLabs (Scribe) or xAI. The app stops taking in speech while it is waiting for the LLM, so one thing is answered at a time.
 
 A conversation can run without touching the screen: turn Listen on once, then speak, pause, and hear the reply. To cut a reply short, talk over it: the reply pauses as soon as you seem to be speaking, and once you pause, what you said is transcribed and sent, and the reply stops for good. If what the microphone caught turns out not to be speech, a cough or a door, or is an echo of the reply itself, the reply carries on from where it paused and nothing is sent. This relies on the system's echo cancellation, which removes most of the app's own voice from the microphone input so that it does not answer itself. Where echo cancellation cannot be turned on, the app instead stops taking in speech until the reply has finished, and a reply cannot be interrupted by voice.
