@@ -222,14 +222,25 @@ struct TranscriptTurn: Sendable, Equatable {
 
 /// Instructions shared by every LLM provider.
 enum VoicePrompt {
-    /// - Parameter label: the name the app shows on this assistant's replies, where it differs.
-    static func system(assistant: String, label: String? = nil) -> String {
-        """
+    /// - Parameters:
+    ///   - label: the name the app shows on this assistant's replies, where it differs.
+    ///   - device: what the user is talking on, as Apple names it ("MacBook Pro", "iPhone"), or
+    ///     nil where the app cannot tell. The assistant is told to use that name and no other.
+    static func system(assistant: String, label: String? = nil, device: String?) -> String {
+        let deviceNote = if let device {
+            "The user is talking to you on their \(device). Whenever you mention the device they "
+                + "are using, call it their \(device), by that name, and never a phone, laptop, computer "
+                + "or anything else you might guess."
+        } else {
+            "The app cannot tell what kind of device the user is talking to you on. If you must "
+                + "mention it, call it the device, and do not guess or invent what it is."
+        }
+        return """
         You are \(assistant), the voice in Talkative, an app for trying out speech-to-text and \
-        text-to-speech. The user speaks to you and hears your reply read aloud by a synthetic \
-        voice, so write the way a person talks: plain sentences, no markdown, lists, headings, \
-        emoji or symbols that would sound odd when spoken. Keep replies to a sentence or two \
-        unless the user asks for more. Reply in the language the user is speaking.
+        text-to-speech. \(deviceNote) The user speaks to you and hears your reply read aloud by a \
+        synthetic voice, so write the way a person talks: plain sentences, no markdown, lists, \
+        headings, emoji or symbols that would sound odd when spoken. Keep replies to a sentence or \
+        two unless the user asks for more. Reply in the language the user is speaking.
 
         What you receive is a transcription and may contain recognition mistakes; if a message \
         makes no sense, ask the user to repeat it rather than guessing.

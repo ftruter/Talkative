@@ -7,7 +7,7 @@ import Foundation
 /// their thinking blocks, to come back unchanged.
 @MainActor
 final class ClaudeConversation: LLMConversation {
-    static let system = VoicePrompt.system(assistant: "Claude")
+    static var system: String { VoicePrompt.system(assistant: "Claude", device: PlatformInfo.deviceType) }
 
     /// Tool calls can chain, but a spoken reply should not take this many rounds.
     static let maxToolRounds = 8

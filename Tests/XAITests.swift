@@ -333,3 +333,56 @@ struct ProviderSwitchTests {
         #expect(XAIConversation.system.contains("xAI means you"))
     }
 }
+
+@Suite("Device in the prompt")
+@MainActor
+struct DevicePromptTests {
+    @Test("The prompt names the device the user is on and forbids other names")
+    func namedDevice() {
+        let prompt = VoicePrompt.system(assistant: "Claude", device: "MacBook Pro")
+        #expect(prompt.contains("talking to you on their MacBook Pro"))
+        #expect(prompt.contains("call it their MacBook Pro, by that name, and never a phone, laptop, computer"))
+        #expect(!prompt.contains("the device,"))
+        // The spoken style rules are unchanged.
+        #expect(prompt.contains("write the way a person talks: plain sentences, no markdown"))
+        #expect(prompt.contains("Reply in the language the user is speaking."))
+    }
+
+    @Test("An unknown device is called the device, and no kind is invented")
+    func unknownDevice() {
+        let prompt = VoicePrompt.system(assistant: "Grok", label: "xAI", device: nil)
+        #expect(prompt.contains("cannot tell what kind of device"))
+        #expect(prompt.contains("call it the device, and do not guess or invent what it is"))
+        #expect(!prompt.contains("their nil"))
+    }
+
+    @Test("The providers' prompts carry the device this app runs on")
+    func providersNameTheDevice() {
+        let device = PlatformInfo.deviceType
+        #expect(device?.isEmpty == false)
+        let expected = "talking to you on their \(device ?? "")"
+        #expect(ClaudeConversation.system.contains(expected))
+        #expect(XAIConversation.system.contains(expected))
+    }
+
+    @Test("The kind of Mac comes from the product name, else the model identifier, else is just Mac", arguments: [
+        ("MacBook Pro (16-inch, M5 Max)", "Mac17,6", "MacBook Pro"),
+        ("iMac (24-inch, M4, 2024)", "Mac16,3", "iMac"),
+        (nil, "MacBookAir10,1", "MacBook Air"),
+        (nil, "MacBookPro18,3", "MacBook Pro"),
+        (nil, "Macmini9,1", "Mac mini"),
+        (nil, "MacPro7,1", "Mac Pro"),
+        (nil, "iMac20,1", "iMac"),
+        (nil, "Mac99,1", "Mac"),
+        ("", nil, "Mac"),
+        (nil, nil, "Mac"),
+    ] as [(String?, String?, String)])
+    func macKinds(productName: String?, identifier: String?, expected: String) {
+        #expect(PlatformInfo.macType(productName: productName, modelIdentifier: identifier) == expected)
+    }
+
+    @Test("This Mac reports a kind of Mac")
+    func thisMac() {
+        #expect(PlatformInfo.deviceType?.hasPrefix("Mac") == true || PlatformInfo.deviceType == "iMac")
+    }
+}

@@ -7,7 +7,9 @@ import Foundation
 /// request, as the API requires.
 @MainActor
 final class XAIConversation: LLMConversation {
-    static let system = VoicePrompt.system(assistant: "Grok", label: LLMProvider.xAI.name)
+    static var system: String {
+        VoicePrompt.system(assistant: "Grok", label: LLMProvider.xAI.name, device: PlatformInfo.deviceType)
+    }
 
     /// Tool calls can chain, but a spoken reply should not take this many rounds.
     static let maxToolRounds = 8
